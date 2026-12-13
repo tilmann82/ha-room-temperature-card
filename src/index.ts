@@ -6,8 +6,8 @@ window.customCards = window.customCards ?? [];
 if (!window.customCards.some((card) => card.type === CARD_TYPE)) {
   window.customCards.push({
     type: CARD_TYPE,
-    name: "Raumtemperatur-Karte",
-    description: "Zeigt die Raumtemperatur eines Raums mit Home Assistant an.",
+    name: "Raumklima-Karte",
+    description: "Zeigt die Temperatur oder Luftfeuchtigkeit eines Raums mit Home Assistant an.",
     preview: true,
   });
 }

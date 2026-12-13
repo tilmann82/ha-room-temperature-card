@@ -206,6 +206,83 @@ describe("README.md (user documentation, German)", () => {
     assert.match(readme(), /type:\s*custom:room-temperature-card/);
   });
 
+  describe("Karten-Spec AC-52/AC-53: release v1.1.0 (ADR 0006)", () => {
+    const yamlBlocks = () => [...readme().matchAll(/```yaml\n([\s\S]*?)```/g)].map((m) => m[1]);
+
+    it("AC-53: package.json version is 1.1.0", () => {
+      assert.equal(JSON.parse(read("package.json")).version, "1.1.0");
+    });
+
+    it("AC-53: README names Raumklima-Karte", () => {
+      assert.match(readme(), /Raumklima-Karte/);
+    });
+
+    it("AC-53: README status line names release v1.1.0", () => {
+      assert.match(readme(), /> \*\*Status:\*\*[^\n]*v1\.1\.0/);
+    });
+
+    it("AC-53: README mentions humidity sensors (Luftfeuchtigkeit)", () => {
+      assert.match(readme(), /Luftfeuchtigkeit/);
+    });
+
+    it("AC-53: README has a YAML example with a temperature sensor", () => {
+      assert.ok(yamlBlocks().some((b) => /entity:\s*sensor\.\w*temperatur/.test(b)));
+    });
+
+    it("AC-53: README has a YAML example with a humidity sensor", () => {
+      assert.ok(yamlBlocks().some((b) => /entity:\s*sensor\.\w*(feucht|humidity)/i.test(b)));
+    });
+
+    it("AC-52: README keeps the unchanged card type in every YAML example", () => {
+      const blocks = yamlBlocks().filter((b) => /entity:/.test(b));
+      assert.ok(blocks.length >= 2);
+      for (const block of blocks) {
+        assert.match(block, /type:\s*custom:room-temperature-card/);
+      }
+    });
+
+    it("AC-53: README option table describes entity as temperature and humidity sensor", () => {
+      const row = readme()
+        .split("\n")
+        .find((line) => /^\|\s*`entity`\s*\|/.test(line));
+
+      assert.ok(row);
+      assert.match(row, /Temperatur/);
+      assert.match(row, /Feuchte/);
+      assert.match(row, /`sensor\.`/);
+      assert.doesNotMatch(row, /Temperatursensor,/);
+    });
+
+    it("AC-53: README image alt text starts with Raumklima-Karte", () => {
+      const alt = /!\[([^\]]*)\]\(/.exec(readme())?.[1] ?? "";
+
+      assert.match(alt, /^Raumklima-Karte/);
+    });
+
+    it("AC-53: README states the decimal place once for temperature and humidity after both YAML examples", () => {
+      const text = readme();
+      const lastYamlEnd = [...text.matchAll(/```yaml\n[\s\S]*?```/g)].at(1);
+      const after = text.slice(lastYamlEnd.index + lastYamlEnd[0].length);
+      const sentence = after
+        .replace(/\s+/g, " ")
+        .split(/(?<=[.!?])\s+/)
+        .find((candidate) => /Nachkommastelle/.test(candidate));
+
+      assert.ok(sentence);
+      assert.match(sentence, /Temperatur/);
+      assert.match(sentence, /Luftfeuchtigkeit/);
+    });
+
+    it("AC-52: README says the card type and existing configurations stay unchanged", () => {
+      const text = readme().replace(/\s+/g, " ");
+
+      assert.match(
+        text,
+        /(Kartentyp|Typ)[^.]*unverändert|unverändert[^.]*(Kartentyp|Typ|Konfiguration)|bestehende Konfiguration[^.]*weiter/i,
+      );
+    });
+  });
+
   it("is written in German", () => {
     const text = readme();
 

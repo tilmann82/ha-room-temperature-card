@@ -1,5 +1,5 @@
 {
-  "name": "Raumtemperatur-Karte",
+  "name": "Raumklima-Karte",
   "filename": "room-temperature-card.js",
   "hide_default_branch": true,
   "homeassistant": "2026.12.0"

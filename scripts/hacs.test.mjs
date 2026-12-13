@@ -15,11 +15,9 @@ describe("hacs.json", () => {
     assert.equal(existsSync(hacsPath), true);
   });
 
-  it("has a German display name that is not the repo slug", () => {
-    const { name } = readHacs();
-
-    assert.equal(typeof name, "string");
-    assert.match(name, /Raumtemperatur/);
+  // ADR 0006 / Karten-Spec AC-53: display name changes from "Raumtemperatur-Karte" (v1.1.0).
+  it("Karten-Spec AC-53: has the German display name Raumklima-Karte", () => {
+    assert.equal(readHacs().name, "Raumklima-Karte");
   });
 
   it("points filename at the build output room-temperature-card.js", () => {

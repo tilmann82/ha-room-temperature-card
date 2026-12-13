@@ -1,12 +1,13 @@
-# Raumtemperatur-Karte für Home Assistant
+# Raumklima-Karte für Home Assistant
 
 Eine schlichte Dashboard-Karte (`custom:room-temperature-card`), die den Namen eines Raums und
-dessen aktuelle Temperatur zeigt. Sie nutzt die Farben deines Home-Assistant-Themes (Hell und Dunkel),
+dessen aktuelle Temperatur oder Luftfeuchtigkeit zeigt (Sensoren mit `device_class` `temperature`
+bzw. `humidity`). Sie nutzt die Farben deines Home-Assistant-Themes (Hell und Dunkel),
 ist per Tastatur bedienbar und lässt sich im visuellen Editor oder per YAML konfigurieren.
 
-![Raumtemperatur-Karte mit Raumname und Temperaturwert im hellen Theme](https://raw.githubusercontent.com/tilmann82/ha-room-temperature-card/main/docs/images/room-temperature-card.png)
+![Raumklima-Karte mit Raumname und Temperaturwert im hellen Theme](https://raw.githubusercontent.com/tilmann82/ha-room-temperature-card/main/docs/images/room-temperature-card.png)
 
-> **Status:** Release v1.0.3 ist veröffentlicht. Die Installation per HACS ist als
+> **Status:** Release v1.1.0 ist veröffentlicht. Die Installation per HACS ist als
 > benutzerdefiniertes Repository möglich (siehe unten).
 
 ## Installation
@@ -19,7 +20,7 @@ Voraussetzung: HACS bzw. der Marketplace ist in deinem Home Assistant eingericht
 2. Menü oben rechts → **Benutzerdefinierte Repositories**.
 3. Trage die Adresse dieses GitHub-Repositories ein (`https://github.com/tilmann82/ha-room-temperature-card`)
    und wähle als Typ **Dashboard**.
-4. Suche die Karte „Raumtemperatur-Karte“, lade sie herunter und lade das Dashboard neu (ggf. Browser-Cache leeren).
+4. Suche die Karte „Raumklima-Karte“, lade sie herunter und lade das Dashboard neu (ggf. Browser-Cache leeren).
 
 HACS legt die Ressource bei Dashboard-Karten selbst an. Falls nicht, siehe Schritt 3 der Installation von Hand.
 
@@ -44,10 +45,23 @@ tap_action:
   action: more-info
 ```
 
+Beispiel mit einem Feuchtesensor:
+
+```yaml
+type: custom:room-temperature-card
+entity: sensor.wohnzimmer_luftfeuchtigkeit
+name: Wohnzimmer
+```
+
+Temperatur und Luftfeuchtigkeit werden mit einer Nachkommastelle angezeigt.
+Die Bedienungshilfe liest den Wert vollständig vor, z. B. „Luftfeuchtigkeit 49,1 %“.
+Der visuelle Editor bietet Temperatur- und Feuchtesensoren an.
+Der Kartentyp `custom:room-temperature-card` bleibt unverändert, bestehende Konfigurationen funktionieren weiter.
+
 | Option | Pflicht | Beschreibung |
 |---|---|---|
 | `type` | ja | `custom:room-temperature-card` |
-| `entity` | ja | Temperatursensor, eine Entität der Domäne `sensor.` |
+| `entity` | ja | Temperatur- oder Feuchtesensor (Domäne `sensor.`, `device_class` `temperature` bzw. `humidity`) |
 | `name` | nein | Raumname; ohne Angabe wird der Anzeigename der Entität verwendet |
 | `tap_action` | nein | Aktion beim Antippen, Standard `more-info` |
 
@@ -84,7 +98,7 @@ Arbeitsweise und Regeln stehen in `CLAUDE.md`, Entscheidungen in `docs/adr/`, An
 ### Release erstellen
 
 1. Version in `package.json` erhöhen und committen.
-2. Tag `vX.Y.Z` setzen (z. B. `v1.0.3`) und pushen.
+2. Tag `vX.Y.Z` setzen (z. B. `v1.1.0`) und pushen.
 
 Der Workflow `release.yml` prüft den Tag gegen die Version in `package.json`
 (`scripts/verify-release-tag.mjs`) und lädt das Asset `room-temperature-card.js` zum Release hoch.

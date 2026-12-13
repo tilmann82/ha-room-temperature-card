@@ -53,8 +53,15 @@ describe("room-temperature-card registration", () => {
     expect(customElements.get("room-temperature-card")).toBeDefined();
   });
 
+  // ADR 0006 / Karten-Spec AC-49 replaces name and description of AC-25 (v1.1.0, humidity).
   it("AC-25: shows a German card name in the picker", () => {
-    expect(entry()?.name).toContain("Raumtemperatur");
+    expect(entry()?.name).toContain("Raumklima");
+  });
+
+  it("Karten-Spec AC-49: description names temperature and humidity", () => {
+    const description = entry()?.description ?? "";
+    expect(description).toContain("Temperatur");
+    expect(description).toContain("Luftfeuchtigkeit");
   });
 
   it("AC-25: shows a real description in the picker instead of the template placeholder", () => {
@@ -67,14 +74,20 @@ describe("room-temperature-card registration", () => {
     expect(entry()?.preview).toBe(true);
   });
 
+  // ADR 0006 / Karten-Spec AC-49: exact new description and name.
   it("AC-25: describes the card in German", () => {
     expect(entry()?.description).toBe(
-      "Zeigt die Raumtemperatur eines Raums mit Home Assistant an.",
+      "Zeigt die Temperatur oder Luftfeuchtigkeit eines Raums mit Home Assistant an.",
     );
   });
 
   it("AC-25: names the card in German", () => {
-    expect(entry()?.name).toBe("Raumtemperatur-Karte");
+    expect(entry()?.name).toBe("Raumklima-Karte");
+  });
+
+  it("Karten-Spec AC-52: keeps the registered card type room-temperature-card", () => {
+    expect(entry()?.type).toBe("room-temperature-card");
+    expect(customElements.get("room-temperature-card")).toBeDefined();
   });
 });
 
