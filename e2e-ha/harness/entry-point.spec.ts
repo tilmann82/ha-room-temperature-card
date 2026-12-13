@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { PACKAGE_DIR, REPO_ROOT } from "./paths";
@@ -77,10 +77,8 @@ test.describe("AC-1: HA tests stay out of the standard commands", () => {
     expect(cardScripts["ha:down"]).toBeDefined();
   });
 
-  // The CI workflow arrives with a later increment of ADR 0005; the check applies once it exists.
   const workflowPath = join(REPO_ROOT, ".github", "workflows", "ci.yml");
   test("AC-1: CI workflow does not call test:ha", () => {
-    test.skip(!existsSync(workflowPath), "ci.yml does not exist yet (ADR 0005, later increment)");
     const workflow = readFileSync(workflowPath, "utf8");
 
     expect(workflow).not.toMatch(/test:ha|e2e-ha|playwright\.ha\.config/);

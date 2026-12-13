@@ -1,0 +1,33 @@
+name: Release
+
+# Auslösen mit Tag "v1.2.3". Die Version im Tag muss zur Version in package.json passen,
+# sonst bricht der Lauf ab. Veröffentlicht wird genau dist/room-temperature-card.js.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - name: Tag prüfen
+        env:
+          TAG: ${{ github.ref_name }}
+        run: node scripts/verify-release-tag.mjs "$TAG"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          files: dist/room-temperature-card.js
+          generate_release_notes: true

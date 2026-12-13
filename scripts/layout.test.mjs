@@ -167,6 +167,7 @@ const ALLOWED_DIRECTORIES = [
   ".claude/",
   "docs/",
   ".github/ISSUE_TEMPLATE/",
+  ".github/workflows/",
   "dev/homeassistant/docker-compose.yml",
   "dev/homeassistant/config/.gitkeep",
   "dev/homeassistant/config/configuration.yaml",
@@ -186,6 +187,8 @@ const ALLOWED_ROOT_FILES = [
   "README.md",
   "LICENSE",
   ".github/PULL_REQUEST_TEMPLATE.md",
+  ".github/dependabot.yml",
+  "hacs.json",
 ];
 const isAllowedPath = (file) =>
   ALLOWED_ROOT_FILES.includes(file) ||
