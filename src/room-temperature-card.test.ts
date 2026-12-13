@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "./index";
-import type { RoomTemperatureCard } from "./room-temperature-card";
+import { RoomTemperatureCard } from "./room-temperature-card";
 import type { Hass, HassEntity, HassLocale } from "./types";
 
 const PLACEHOLDER_DESCRIPTION = "Beschreibung der Karte";
@@ -1255,5 +1255,186 @@ describe("room-temperature-card humidity (Karten-Spec AC-39 to AC-45, AC-48)", (
 
     expect(text(card, ".value")).toMatch(/^1\.013,3\s*hPa$/);
     expect(button(card)?.getAttribute("aria-label")).toMatch(/^Wohnzimmer, 1\.013,3\s*hPa$/);
+  });
+});
+
+describe("room-temperature-card quiet warning levels (v1.2.0, display)", () => {
+  const sensorHass = (state: string, attributes: Record<string, unknown> = {}): Hass =>
+    makeHass({
+      state,
+      attributes: { friendly_name: "Wohnzimmer", unit_of_measurement: "%", ...attributes },
+    });
+
+  const humidity = (state: string): Hass => sensorHass(state, { device_class: "humidity" });
+  const temperature = (state: string): Hass =>
+    sensorHass(state, { device_class: "temperature", unit_of_measurement: "°C" });
+
+  const value = (card: RoomTemperatureCard) => card.shadowRoot?.querySelector(".value") ?? null;
+  const word = (card: RoomTemperatureCard) =>
+    card.shadowRoot?.querySelector(".warning-word") ?? null;
+  const cssText = () => String(RoomTemperatureCard.styles);
+
+  it("AC-59: marks the value as warning and shows the word hoch for a high humidity", async () => {
+    const card = await mountCard(humidity("72"), { warn_above: 60 });
+
+    expect(value(card)?.classList.contains("warning")).toBe(true);
+    expect(text(card, ".warning-word")).toBe("hoch");
+  });
+
+  it("AC-59: keeps number and unit visible next to the word", async () => {
+    const card = await mountCard(humidity("72"), { warn_above: 60 });
+
+    expect(text(card, ".value")).toMatch(/^72,0\s*%\s+hoch$/);
+  });
+
+  it("AC-59: places the word directly after the unit inside .value", async () => {
+    const card = await mountCard(humidity("72"), { warn_above: 60 });
+
+    expect(card.shadowRoot?.querySelector(".unit")?.nextElementSibling).toBe(word(card));
+    expect(word(card)?.parentElement).toBe(value(card));
+  });
+
+  it("AC-59: puts the warning class only on .value", async () => {
+    const card = await mountCard(humidity("72"), { warn_above: 60 });
+
+    const unit = card.shadowRoot?.querySelector(".unit");
+    expect(unit?.classList.contains("warning")).toBe(false);
+    expect(word(card)?.classList.contains("warning")).toBe(false);
+  });
+
+  it("AC-60: shows the word niedrig for a low temperature", async () => {
+    const card = await mountCard(temperature("16.5"), { warn_below: 18 });
+
+    expect(value(card)?.classList.contains("warning")).toBe(true);
+    expect(text(card, ".value")).toMatch(/^16,5\s*°C\s+niedrig$/);
+  });
+
+  it("AC-62: renders no warning class and no word inside the limits", async () => {
+    const card = await mountCard(temperature("21.5"), { warn_below: 18, warn_above: 24 });
+
+    expect(value(card)?.className).toBe("value");
+    expect(word(card)).toBeNull();
+  });
+
+  it("AC-64: enters the warning state when the state rises above the limit", async () => {
+    const card = await mountCard(humidity("55"), { warn_above: 60 });
+
+    card.hass = humidity("65");
+    await card.updateComplete;
+
+    expect(value(card)?.classList.contains("warning")).toBe(true);
+    expect(text(card, ".warning-word")).toBe("hoch");
+  });
+
+  it("AC-64: leaves the warning state when the state falls back", async () => {
+    const card = await mountCard(humidity("55"), { warn_above: 60 });
+    card.hass = humidity("65");
+    await card.updateComplete;
+
+    card.hass = humidity("55");
+    await card.updateComplete;
+
+    expect(value(card)?.classList.contains("warning")).toBe(false);
+    expect(word(card)).toBeNull();
+  });
+
+  it("AC-65: warns without device_class", async () => {
+    const card = await mountCard(sensorHass("72"), { warn_above: 60 });
+
+    expect(text(card, ".warning-word")).toBe("hoch");
+  });
+
+  it("AC-65: warns for another device_class such as pressure", async () => {
+    const card = await mountCard(
+      sensorHass("1013.25", { device_class: "pressure", unit_of_measurement: "hPa" }),
+      { warn_above: 1000 },
+    );
+
+    expect(text(card, ".warning-word")).toBe("hoch");
+  });
+
+  it("AC-65: puts the word directly after the number when there is no unit", async () => {
+    const card = await mountCard(makeHass({ state: "72", attributes: { friendly_name: "W" } }), {
+      warn_above: 60,
+    });
+
+    expect(card.shadowRoot?.querySelector(".unit")).toBeNull();
+    expect(text(card, ".value")).toBe("72,0 hoch");
+  });
+
+  it("AC-67: includes the word in the visible text when tap_action is none", async () => {
+    const card = await mountCard(humidity("72"), {
+      warn_above: 60,
+      tap_action: { action: "none" },
+    });
+
+    expect(button(card)).toBeNull();
+    expect(shownText(card)).toContain("hoch");
+  });
+
+  it("AC-67: shows the word niedrig when tap_action is none and the value is low", async () => {
+    const card = await mountCard(temperature("16.5"), {
+      warn_below: 18,
+      tap_action: { action: "none" },
+    });
+
+    expect(card.shadowRoot?.querySelector("ha-card")?.hasAttribute("aria-label")).toBe(false);
+    expect(shownText(card)).toContain("niedrig");
+  });
+
+  it("AC-66: labels the interactive card with the warning word", async () => {
+    const card = await mountCard(humidity("72"), { warn_above: 60 });
+
+    expect(button(card)?.getAttribute("aria-label")).toMatch(/, hoch$/);
+  });
+
+  it("AC-68: announces no live region in the warning state", async () => {
+    const card = await mountCard(humidity("72"), { warn_above: 60 });
+
+    expect(card.shadowRoot?.querySelector("[role=status],[aria-live]")).toBeNull();
+  });
+
+  it("AC-68: keeps the warning word free of role and aria attributes", async () => {
+    const card = await mountCard(humidity("72"), { warn_above: 60 });
+
+    const el = word(card);
+    expect(el).not.toBeNull();
+    expect(el?.hasAttribute("role")).toBe(false);
+    expect(el?.hasAttribute("aria-live")).toBe(false);
+    expect(el?.getAttribute("aria-hidden")).toBeNull();
+  });
+
+  it("AC-68: shows no warning class or word in the unavailable state", async () => {
+    const card = await mountCard(humidity("unavailable"), { warn_above: 60 });
+
+    expect(value(card)?.classList.contains("warning")).toBe(false);
+    expect(word(card)).toBeNull();
+    expect(card.shadowRoot?.querySelector("[role=status]")).not.toBeNull();
+  });
+
+  it("AC-68: shows no warning class or word in the invalid state", async () => {
+    const card = await mountCard(humidity("abc"), { warn_above: 60 });
+
+    expect(value(card)?.classList.contains("warning")).toBe(false);
+    expect(word(card)).toBeNull();
+    expect(card.shadowRoot?.querySelector("[role=status]")).not.toBeNull();
+  });
+
+  it("AC-69: colors the warning value with the theme error color without a fixed fallback", async () => {
+    expect(cssText()).toContain("var(--error-color, var(--primary-text-color))");
+  });
+
+  it("AC-69: styles the warning word with the secondary text color", async () => {
+    expect(cssText()).toMatch(/\.warning-word[^}]*color:\s*var\(--secondary-text-color\)/);
+  });
+
+  it("AC-73: transitions the value color in 150ms", async () => {
+    expect(cssText()).toContain("transition: color 150ms ease-out");
+  });
+
+  it("AC-73: disables the value color transition for reduced motion", async () => {
+    const reduced = cssText().match(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*$/)?.[0];
+
+    expect(reduced).toMatch(/\.value[^}]*transition:\s*none/);
   });
 });

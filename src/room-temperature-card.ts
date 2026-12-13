@@ -1,6 +1,12 @@
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { findSensorByDeviceClass, findTemperatureEntity, validateConfig } from "./config";
-import { type CardView, computeView, INVALID_TEXT, UNAVAILABLE_TEXT } from "./display";
+import {
+  type CardView,
+  computeView,
+  INVALID_TEXT,
+  UNAVAILABLE_TEXT,
+  WARNING_TEXT,
+} from "./display";
 import { type ConfigForm, getConfigForm } from "./editor-schema";
 import type { Hass, RoomTemperatureCardConfig } from "./types";
 
@@ -76,7 +82,14 @@ export class RoomTemperatureCard extends LitElement {
       margin-bottom: auto;
       font-variant-numeric: tabular-nums;
     }
-    .unit {
+    .value {
+      transition: color 150ms ease-out;
+    }
+    .value.warning {
+      color: var(--error-color, var(--primary-text-color));
+    }
+    .unit,
+    .warning-word {
       color: var(--secondary-text-color);
       font-size: 0.5em;
       font-weight: 400;
@@ -122,6 +135,9 @@ export class RoomTemperatureCard extends LitElement {
       *::before,
       *::after {
         transition-duration: 0.01ms !important;
+      }
+      .value {
+        transition: none;
       }
     }
   `;
@@ -207,9 +223,11 @@ export class RoomTemperatureCard extends LitElement {
     if (view.kind === "invalid") {
       return html`<div class="value unavailable" role="status">${INVALID_TEXT}</div>`;
     }
-    return html`<div class="value">
-      ${view.value}${view.unit ? html`<span class="unit">${view.unit}</span>` : nothing}
-    </div>`;
+    const unit = view.unit ? html`<span class="unit">${view.unit}</span>` : nothing;
+    const word = view.warning
+      ? html` <span class="warning-word">${WARNING_TEXT[view.warning]}</span>`
+      : nothing;
+    return html`<div class=${view.warning ? "value warning" : "value"}>${view.value}${unit}${word}</div>`;
   }
 }
 
