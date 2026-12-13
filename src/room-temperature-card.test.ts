@@ -942,6 +942,84 @@ describe("room-temperature-card tap action: keyboard accessibility", () => {
   });
 });
 
+describe("room-temperature-card focus handling after activation", () => {
+  // A real mouse click reports detail >= 1; a keyboard-synthesized click reports detail 0.
+  const mouseClick = (element: HTMLElement): void => {
+    element.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, detail: 1 }),
+    );
+  };
+
+  const focusedInside = (card: RoomTemperatureCard): Element | null =>
+    card.shadowRoot?.activeElement ?? null;
+
+  it("AC-20: still fires hass-action on a mouse click", async () => {
+    const card = await mountCard(makeHass({ state: "21.46" }));
+    const events = collectActions(card);
+
+    mouseClick(requireButton(card));
+
+    expect(events.length).toBe(1);
+  });
+
+  it("AC-24: removes focus from the card after a mouse click", async () => {
+    const card = await mountCard(makeHass({ state: "21.46" }));
+    const target = requireButton(card);
+    target.focus();
+
+    mouseClick(target);
+
+    expect(focusedInside(card)).toBeNull();
+  });
+
+  it("AC-24: keeps focus on the card after Enter", async () => {
+    const card = await mountCard(makeHass({ state: "21.46" }));
+    const target = requireButton(card);
+    target.focus();
+
+    pressKey(target, "Enter");
+
+    expect(focusedInside(card)).toBe(target);
+  });
+
+  it("AC-24: keeps focus on the card after Space", async () => {
+    const card = await mountCard(makeHass({ state: "21.46" }));
+    const target = requireButton(card);
+    target.focus();
+
+    pressKey(target, " ");
+
+    expect(focusedInside(card)).toBe(target);
+  });
+
+  it("AC-24: keeps focus on the card after a keyboard-synthesized click with detail 0", async () => {
+    const card = await mountCard(makeHass({ state: "21.46" }));
+    const target = requireButton(card);
+    target.focus();
+
+    target.click();
+
+    expect(focusedInside(card)).toBe(target);
+  });
+
+  it("AC-24: does not remove a programmatic focus without a click", async () => {
+    const card = await mountCard(makeHass({ state: "21.46" }));
+    const target = requireButton(card);
+
+    target.focus();
+
+    expect(focusedInside(card)).toBe(target);
+  });
+
+  it("AC-23: does not throw on a mouse click when tap_action is none", async () => {
+    const card = await mountCard(makeHass({ state: "21.46" }), {
+      tap_action: { action: "none" },
+    });
+
+    expect(() => mouseClick(requireHaCard(card))).not.toThrow();
+  });
+});
+
 describe("room-temperature-card rendering: no data yet", () => {
   it("AC-14: does not throw when mounted without hass", async () => {
     await expect(mountCard(undefined)).resolves.toBeDefined();

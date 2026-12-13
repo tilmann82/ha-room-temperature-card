@@ -114,8 +114,12 @@ export class RoomTemperatureCard extends LitElement {
     return this._config?.tap_action?.action !== "none";
   }
 
-  private readonly handleClick = (): void => {
+  private readonly handleClick = (event: MouseEvent): void => {
     this.fireAction();
+    // Pointer clicks (detail > 0) drop focus: HA returns focus to the card when the
+    // more-info dialog closes, and Safari would then show it as :focus-visible.
+    // Keyboard/synthetic clicks (detail === 0) keep focus.
+    if (event.detail > 0) (event.currentTarget as HTMLElement).blur();
   };
 
   private readonly handleKeydown = (event: KeyboardEvent): void => {
