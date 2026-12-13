@@ -6,7 +6,7 @@ ist per Tastatur bedienbar und lässt sich im visuellen Editor oder per YAML kon
 
 ![Raumtemperatur-Karte mit Raumname und Temperaturwert im hellen Theme](https://raw.githubusercontent.com/tilmann82/ha-room-temperature-card/main/docs/images/room-temperature-card.png)
 
-> **Status:** Release v1.0.0 ist veröffentlicht. Die Installation per HACS ist als
+> **Status:** Release v1.0.1 ist veröffentlicht. Die Installation per HACS ist als
 > benutzerdefiniertes Repository möglich (siehe unten).
 
 ## Installation
@@ -81,7 +81,7 @@ Arbeitsweise und Regeln stehen in `CLAUDE.md`, Entscheidungen in `docs/adr/`, An
 ### Release erstellen
 
 1. Version in `package.json` erhöhen und committen.
-2. Tag `vX.Y.Z` setzen (z. B. `v1.0.0`) und pushen.
+2. Tag `vX.Y.Z` setzen (z. B. `v1.0.1`) und pushen.
 
 Der Workflow `release.yml` prüft den Tag gegen die Version in `package.json`
 (`scripts/verify-release-tag.mjs`) und lädt das Asset `room-temperature-card.js` zum Release hoch.
