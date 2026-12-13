@@ -49,6 +49,18 @@ export function formatTemperature(value: number, numberLocale: NumberLocale): st
   }).format(value);
 }
 
+/** Spoken name of the measurement, keyed by `device_class`. Temperature stays unnamed. */
+const MEASUREMENT_LABELS: Record<string, string> = {
+  humidity: "Luftfeuchtigkeit",
+};
+
+function measurementLabel(deviceClass: unknown): string | undefined {
+  if (typeof deviceClass !== "string" || !Object.hasOwn(MEASUREMENT_LABELS, deviceClass)) {
+    return undefined;
+  }
+  return MEASUREMENT_LABELS[deviceClass];
+}
+
 function parseNumber(state: string): number | undefined {
   if (state.trim() === "") {
     return undefined;
@@ -74,5 +86,8 @@ export function computeView(config: RoomTemperatureCardConfig, hass: Hass | unde
   const unit = entity.attributes.unit_of_measurement;
   const text = unit ? `${value} ${unit}` : value;
 
-  return { title, kind: "value", value, unit, accessibleLabel: `${title}, ${text}` };
+  const measurement = measurementLabel(entity.attributes.device_class);
+  const prefix = measurement ? `${measurement} ` : "";
+
+  return { title, kind: "value", value, unit, accessibleLabel: `${title}, ${prefix}${text}` };
 }

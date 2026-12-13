@@ -332,3 +332,116 @@ describe("computeView: no hass", () => {
     expect(() => computeView(makeConfig(), hass)).not.toThrow();
   });
 });
+
+describe("computeView humidity (Karten-Spec AC-39 to AC-45, AC-48)", () => {
+  const humidity = (state: string, unit: string | null = "%", extra = {}) =>
+    stateView(state, {
+      friendly_name: "Wohnzimmer",
+      device_class: "humidity",
+      ...(unit === null ? {} : { unit_of_measurement: unit }),
+      ...extra,
+    });
+
+  it("Karten-Spec AC-39: shows title, value and unit of a humidity sensor", () => {
+    expect(humidity("49.1")).toMatchObject({
+      kind: "value",
+      title: "Wohnzimmer",
+      value: "49,1",
+      unit: "%",
+    });
+  });
+
+  it.each([
+    ["66.25", "66,3"],
+    ["50", "50,0"],
+    ["100", "100,0"],
+  ])("Karten-Spec AC-40: formats humidity %s as %s", (state, expected) => {
+    expect(humidity(state).value).toBe(expected);
+  });
+
+  it.each(["unavailable", "unknown"])(
+    "Karten-Spec AC-41: humidity state %s is unavailable without a measurement in the label",
+    (state) => {
+      const view = humidity(state);
+
+      expect(view).toMatchObject({ kind: "unavailable" });
+      expect(view.accessibleLabel).toBe("Wohnzimmer, nicht verfügbar");
+    },
+  );
+
+  it("Karten-Spec AC-41: a non-numeric humidity state is invalid without a measurement in the label", () => {
+    const view = humidity("abc");
+
+    expect(view.kind).toBe("invalid");
+    expect(view.accessibleLabel).toBe("Wohnzimmer, ungültiger Wert");
+  });
+
+  it("Karten-Spec AC-41: a missing humidity entity is unavailable with the entity id as title", () => {
+    const view = computeView(makeConfig(), { locale: DE, states: {} });
+
+    expect(view.accessibleLabel).toBe(`${ENTITY_ID}, nicht verfügbar`);
+  });
+
+  it("Karten-Spec AC-42: shows only the number without a unit", () => {
+    expect(humidity("49.1", null).unit).toBeUndefined();
+  });
+
+  it("Karten-Spec AC-44: names the measurement in the accessible label", () => {
+    expect(humidity("49.1").accessibleLabel).toBe("Wohnzimmer, Luftfeuchtigkeit 49,1 %");
+  });
+
+  it("Karten-Spec AC-44: names the measurement in the label without a unit", () => {
+    expect(humidity("49.1", null).accessibleLabel).toBe("Wohnzimmer, Luftfeuchtigkeit 49,1");
+  });
+
+  it("Karten-Spec AC-44: uses the configured name in the humidity label", () => {
+    const view = computeView(
+      makeConfig({ name: "Bad" }),
+      makeHass({
+        state: "49.1",
+        attributes: { device_class: "humidity", unit_of_measurement: "%" },
+      }),
+    );
+
+    expect(view.accessibleLabel).toBe("Bad, Luftfeuchtigkeit 49,1 %");
+  });
+
+  it("Karten-Spec AC-45: keeps the temperature label unchanged", () => {
+    const view = stateView("21.46", {
+      friendly_name: "Wohnzimmer",
+      device_class: "temperature",
+      unit_of_measurement: "°C",
+    });
+
+    expect(view.accessibleLabel).toBe("Wohnzimmer, 21,5 °C");
+  });
+
+  it("Karten-Spec AC-45: keeps the label unchanged without device_class", () => {
+    const view = stateView("21.46", { friendly_name: "Wohnzimmer", unit_of_measurement: "°C" });
+
+    expect(view.accessibleLabel).toBe("Wohnzimmer, 21,5 °C");
+  });
+
+  it.each([["pressure"], ["toString"], ["constructor"], [42]])(
+    "Karten-Spec AC-45/48: device_class %s gets no measurement label",
+    (deviceClass) => {
+      const view = stateView("1013.25", {
+        friendly_name: "Wohnzimmer",
+        device_class: deviceClass,
+        unit_of_measurement: "hPa",
+      });
+
+      expect(view.accessibleLabel).toBe("Wohnzimmer, 1.013,3 hPa");
+    },
+  );
+
+  it("Karten-Spec AC-48: shows a pressure sensor like in v1.0.3", () => {
+    const view = stateView("1013.25", {
+      friendly_name: "Wohnzimmer",
+      device_class: "pressure",
+      unit_of_measurement: "hPa",
+    });
+
+    expect(view).toMatchObject({ kind: "value", value: "1.013,3", unit: "hPa" });
+  });
+});

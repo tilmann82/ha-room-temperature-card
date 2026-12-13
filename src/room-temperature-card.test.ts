@@ -1097,3 +1097,133 @@ describe("room-temperature-card sections view size (Karten-Spec AC-32, AC-37)", 
     expect(card.getCardSize()).toBe(2);
   });
 });
+
+describe("room-temperature-card humidity (Karten-Spec AC-39 to AC-45, AC-48)", () => {
+  const humidityHass = (state: string, extra: Record<string, unknown> = {}): Hass =>
+    makeHass({
+      state,
+      attributes: {
+        friendly_name: "Wohnzimmer",
+        unit_of_measurement: "%",
+        device_class: "humidity",
+        ...extra,
+      },
+    });
+
+  it("Karten-Spec AC-39: renders title, value and unit of a humidity sensor", async () => {
+    const card = await mountCard(humidityHass("49.1"));
+
+    expect(text(card, ".value")).toMatch(/^49,1\s*%$/);
+    expect(shownText(card)).toContain("Wohnzimmer");
+  });
+
+  it("Karten-Spec AC-40: renders 50 as 50,0", async () => {
+    const card = await mountCard(humidityHass("50"));
+
+    expect(text(card, ".value")).toMatch(/^50,0/);
+  });
+
+  it("Karten-Spec AC-41: shows nicht verfügbar for an unavailable humidity sensor", async () => {
+    const card = await mountCard(humidityHass("unavailable"));
+
+    expect(shownText(card)).toContain("nicht verfügbar");
+  });
+
+  it("Karten-Spec AC-41: shows ungültiger Wert for a non-numeric humidity state", async () => {
+    const card = await mountCard(humidityHass("abc"));
+
+    expect(shownText(card)).toContain("ungültiger Wert");
+  });
+
+  it("Karten-Spec AC-42: renders only the number without a unit", async () => {
+    const hass = makeHass({
+      state: "49.1",
+      attributes: { friendly_name: "Wohnzimmer", device_class: "humidity" },
+    });
+    const card = await mountCard(hass);
+
+    expect(text(card, ".value")).toBe("49,1");
+  });
+
+  it("Karten-Spec AC-43: shows the new humidity value after a state change", async () => {
+    const hass = humidityHass("49.1");
+    const card = await mountCard(hass);
+
+    card.hass = nextHass(hass, {
+      [ENTITY_ID]: {
+        entity_id: ENTITY_ID,
+        state: "55.04",
+        attributes: {
+          friendly_name: "Wohnzimmer",
+          unit_of_measurement: "%",
+          device_class: "humidity",
+        },
+      },
+    });
+    await card.updateComplete;
+
+    expect(text(card, ".value")).toMatch(/^55,0/);
+  });
+
+  it("Karten-Spec AC-43: updates the label after a state change", async () => {
+    const hass = humidityHass("49.1");
+    const card = await mountCard(hass);
+
+    card.hass = nextHass(hass, {
+      [ENTITY_ID]: {
+        entity_id: ENTITY_ID,
+        state: "55.04",
+        attributes: {
+          friendly_name: "Wohnzimmer",
+          unit_of_measurement: "%",
+          device_class: "humidity",
+        },
+      },
+    });
+    await card.updateComplete;
+
+    expect(button(card)?.getAttribute("aria-label")).toMatch(
+      /^Wohnzimmer, Luftfeuchtigkeit 55,0\s*%$/,
+    );
+  });
+
+  it("Karten-Spec AC-44: labels the button with the measurement", async () => {
+    const card = await mountCard(humidityHass("49.1"));
+
+    expect(button(card)?.getAttribute("aria-label")).toMatch(
+      /^Wohnzimmer, Luftfeuchtigkeit 49,1\s*%$/,
+    );
+  });
+
+  it("Karten-Spec AC-44: names the measurement also for the navigate action", async () => {
+    const card = await mountCard(humidityHass("49.1"), {
+      tap_action: { action: "navigate", navigation_path: "/lovelace/bad" },
+    });
+
+    expect(button(card)?.getAttribute("aria-label")).toMatch(/^Wohnzimmer, Luftfeuchtigkeit 49,1/);
+  });
+
+  it("Karten-Spec AC-45: keeps the temperature label unchanged", async () => {
+    const card = await mountCard(
+      makeHass({
+        state: "21.46",
+        attributes: {
+          friendly_name: "Wohnzimmer",
+          unit_of_measurement: "°C",
+          device_class: "temperature",
+        },
+      }),
+    );
+
+    expect(button(card)?.getAttribute("aria-label")).toMatch(/^Wohnzimmer, 21,5\s*°C$/);
+  });
+
+  it("Karten-Spec AC-48: renders a pressure sensor like in v1.0.3 without error", async () => {
+    const card = await mountCard(
+      humidityHass("1013.25", { device_class: "pressure", unit_of_measurement: "hPa" }),
+    );
+
+    expect(text(card, ".value")).toMatch(/^1\.013,3\s*hPa$/);
+    expect(button(card)?.getAttribute("aria-label")).toMatch(/^Wohnzimmer, 1\.013,3\s*hPa$/);
+  });
+});

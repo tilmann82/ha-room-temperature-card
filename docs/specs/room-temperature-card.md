@@ -7,6 +7,7 @@
 - **Art:** HA-Karte
 - **Datum:** 2026-12-12
 - **Nachtrag:** 2026-12-13, Größe in der Abschnittsansicht (AC-32 bis AC-38)
+- **Nachtrag:** 2026-12-13, Luftfeuchtigkeit für v1.1.0 (AC-39 bis AC-53), Status: freigegeben 2026-12-13
 
 ## Problem
 
@@ -48,7 +49,9 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
 
 ### Ausdrücklich nicht enthalten
 
-- Weitere Messwerte (Luftfeuchte, Soll-Temperatur, CO₂ …).
+- Weitere Messwerte (Soll-Temperatur, CO₂ …). Luftfeuchtigkeit ist seit v1.1.0 enthalten, als
+  einzelner Wert pro Karte (siehe Abschnitt „Luftfeuchtigkeit (v1.1.0)"); Temperatur und
+  Luftfeuchtigkeit zusammen in einer Karte bleiben ausgeschlossen.
 - Verlauf, Diagramm, Trend-Pfeil, Min/Max.
 - Komfortbewertung bzw. Farbcodierung nach Grenzwerten.
 - Mehrere Räume bzw. Entitäten in einer Karte.
@@ -61,18 +64,24 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
 
 ## Daten & Schnittstellen
 
-- **Datenquelle:** genau eine HA-Entität der Domäne `sensor` mit `device_class: temperature`.
+- **Datenquelle:** genau eine HA-Entität der Domäne `sensor`, vorgesehen mit
+  `device_class: temperature` oder (seit v1.1.0) `device_class: humidity`.
   Daten gehören Home Assistant, die Karte liest nur.
 - **Verwendete Angaben der Entität:** Zustand (Messwert), Einheit (`unit_of_measurement`),
-  Anzeigename (`friendly_name`).
+  Anzeigename (`friendly_name`), Messgröße (`device_class`, seit v1.1.0 für die zugängliche
+  Bezeichnung, AC-44/AC-45).
 - **Konfiguration:**
 
   | Schlüssel    | Pflicht | Bedeutung                                         | Vorgabe            |
   |--------------|---------|---------------------------------------------------|--------------------|
-  | `entity`     | ja      | Temperatursensor                                  | –                  |
+  | `entity`     | ja      | Temperatur- oder Feuchtesensor                    | –                  |
   | `name`       | nein    | Raumname (überschreibt den Anzeigenamen)          | Anzeigename        |
   | `tap_action` | nein    | Aktion beim Antippen, Format wie bei HA-Karten    | `more-info`        |
 
+- **Visueller Editor (seit v1.1.0):** Die Entitätsauswahl bietet Sensoren mit
+  `device_class: temperature` und `device_class: humidity` an (AC-50). Die Beispielkonfiguration
+  sucht zuerst einen Temperatursensor, dann einen Feuchtesensor, sonst gilt der Platzhalter
+  `sensor.temperatur` (AC-51).
 - **Unterstützte Tap-Aktionen:** `more-info`, `navigate`, `url`, `none`.
 - **Offline-Verhalten:** Ohne Verbindung zeigt die Karte den zuletzt von HA gelieferten
   Zustand. Eigenes Caching gibt es nicht.
@@ -212,6 +221,96 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
   der Höhe in v1.0.2 (Toleranz ±1 px); es wird keine Mindesthöhe erzwungen und kein zusätzlicher
   Leerraum erzeugt.
 
+### Luftfeuchtigkeit (v1.1.0)
+
+- **Status:** Nachtrag 2026-12-13, freigegeben 2026-12-13. Ziel-Release: Minor v1.1.0.
+- **Nummernhinweis:** Die Spec `docs/specs/room-temperature-card-ha-e2e.md` nummeriert ihre
+  Kriterien ebenfalls ab AC-1. Alle AC-Nummern in diesem Abschnitt beziehen sich **auf diese
+  Karten-Spec** (in Tests, Commits und Reviews als „Karten-AC-n“ zu zitieren, wenn
+  Verwechslungsgefahr besteht). Kriterien der E2E-Spec werden hier nicht verändert.
+- **Problem:** Auf dem Dashboard sollen Luftfeuchtesensoren (z. B. „Heizung Wohnzimmer
+  Luftfeuchtigkeit“, `49,1 %`) im selben ruhigen Kartenstil wie die Temperatur erscheinen. Per YAML
+  funktioniert das schon heute, weil die Konfiguration nur die Domäne `sensor` prüft. Im
+  visuellen Editor lassen sich Feuchtesensoren aber nicht auswählen. Außerdem sprechen die
+  Bezeichnungen (Kartenauswahl, HACS, Fehlermeldung) nur von Temperatur, und die
+  Bedienungshilfe nennt keine Messgröße.
+- **Umfang:** genau eine Entität pro Karte; die angezeigte Messgröße ergibt sich aus der
+  `device_class` der Entität (`temperature` oder `humidity`). Der Kartentyp
+  `custom:room-temperature-card` und der Reponame bleiben unverändert; nur Anzeigename und
+  Beschreibung werden neutral („Raumklima-Karte“).
+- **Nicht-Ziele:** Temperatur und Feuchte in einer Karte, Taupunkt, Grenzwerte oder Farben,
+  Verlauf/Trend, Icon, Umrechnung von Einheiten, neue Konfigurationsoptionen (z. B. eine
+  explizite Messgrößen-Option), Mehrsprachigkeit, Änderungen an Layout (2 × 6) und
+  `getCardSize()`, Übernahme der HA-Anzeigegenauigkeit einer Entität.
+- **Ersetzt:** Die Kriterien dieses Abschnitts ersetzen die erwarteten Texte bzw. das Verhalten
+  von AC-17 (Wortlaut der Fehlermeldung), AC-25 (Name und Beschreibung), AC-26 (Suche nach
+  Beispiel-Entität) und AC-28 (Filter im Editor). Alle übrigen Kriterien AC-1 bis AC-38 gelten
+  unverändert.
+
+#### Anzeige
+
+- **AC-39:** Given `entity: sensor.wohnzimmer_luftfeuchtigkeit` mit `device_class: humidity`,
+  Zustand `49.1`, Einheit `%` und Anzeigename „Wohnzimmer“, When die Karte gerendert wird,
+  Then zeigt sie den Titel „Wohnzimmer“ und den Wert „49,1“ mit der Einheit „%“.
+- **AC-40:** Given ein Feuchtesensor mit Zustand `66.25` bzw. `50` bzw. `100`, When die Karte
+  gerendert wird, Then wird „66,3“ bzw. „50,0“ bzw. „100,0“ angezeigt (immer genau eine
+  Nachkommastelle, wie AC-4).
+- **AC-41:** Given ein Feuchtesensor mit Zustand `unavailable`, `unknown`, einem nicht
+  numerischen Zustand oder einer in HA nicht vorhandenen Entität, When die Karte gerendert wird,
+  Then entspricht die Darstellung (Text „nicht verfügbar“ bzw. „ungültiger Wert“, Statusansage)
+  genau AC-9 bis AC-13.
+- **AC-42:** Given ein Feuchtesensor ohne Einheit, When die Karte gerendert wird, Then wird nur
+  die Zahl angezeigt (wie AC-7).
+- **AC-43:** Given ein Sensor mit `device_class: humidity`, When sich sein Zustand in HA ändert,
+  Then zeigt die Karte den neuen Wert ohne Neuladen der Seite (wie AC-8).
+
+#### Bedienungshilfe
+
+- **AC-44:** Given ein Feuchtesensor mit Zustand `49.1`, Einheit `%` und Titel „Wohnzimmer“,
+  When ein Screenreader die Karte vorliest (zugängliche Bezeichnung, AC-24), Then lautet die
+  Bezeichnung „Wohnzimmer, Luftfeuchtigkeit 49,1 %“.
+- **AC-45:** Given ein Temperatursensor (`device_class: temperature`) oder ein Sensor mit einer
+  anderen bzw. keiner `device_class`, When die zugängliche Bezeichnung ermittelt wird, Then ist
+  sie unverändert gegenüber v1.0.3 (z. B. „Wohnzimmer, 21,5 °C“).
+
+#### Konfiguration
+
+- **AC-46:** Given ein Feuchtesensor `sensor.bad_luftfeuchtigkeit` als `entity` (per YAML oder
+  Editor), When die Konfiguration gesetzt wird, Then wird sie ohne Fehlermeldung akzeptiert.
+- **AC-47:** Given `entity` gehört nicht zur Domäne `sensor` (z. B. `light.flur`), When die
+  Konfiguration gesetzt wird, Then erscheint eine verständliche deutsche Fehlermeldung, die die
+  Entität nennt, aussagt, dass sie kein Sensor ist, eine Entität der Domäne `sensor.` verlangt
+  und das Wort „Temperatursensor“ nicht mehr enthält (ersetzt den Wortlaut von AC-17).
+- **AC-48:** Given ein Sensor mit anderer `device_class` (z. B. `pressure`) per YAML, When die
+  Karte gerendert wird, Then wird er wie in v1.0.3 angezeigt (Wert mit einer Nachkommastelle,
+  Einheit aus der Entität), ohne Fehlermeldung.
+
+#### Kartenauswahl und Editor
+
+- **AC-49:** Given die Karte ist als Ressource geladen, When der Nutzer den Dialog „Karte
+  hinzufügen“ öffnet, Then erscheint sie unter dem Namen „Raumklima-Karte“ mit einer
+  Beschreibung, die Temperatur und Luftfeuchtigkeit nennt (ersetzt Name/Beschreibung aus AC-25).
+- **AC-50:** Given der visuelle Editor ist geöffnet, When der Nutzer die Entität auswählt, Then
+  werden genau die Sensoren mit `device_class: temperature` oder `device_class: humidity`
+  angeboten, andere Sensoren nicht (ersetzt AC-28).
+- **AC-51:** Given HA enthält mindestens einen Temperatursensor und einen Feuchtesensor bzw.
+  nur einen Feuchtesensor bzw. keinen von beiden, When die Beispielkonfiguration erzeugt wird,
+  Then enthält sie einen Temperatursensor bzw. den Feuchtesensor bzw. den bisherigen Platzhalter
+  `sensor.temperatur` (erweitert AC-26).
+
+#### Kompatibilität und Veröffentlichung
+
+- **AC-52:** Given ein bestehendes Dashboard mit `type: custom:room-temperature-card` und einem
+  Temperatursensor aus v1.0.3, When auf v1.1.0 aktualisiert wird, Then wird die Karte ohne
+  Konfigurationsänderung identisch dargestellt; die bestehenden Tests zu AC-1 bis AC-38 sind
+  grün, angepasst werden nur die Erwartungen der hier ersetzten Kriterien (AC-17, AC-25, AC-26,
+  AC-28). Layout (`getGridOptions()`), `getCardSize()`, Zustandstexte, Hell/Dunkel mit Kontrast
+  AA und Fokusverhalten bleiben unverändert.
+- **AC-53:** Given das Release v1.1.0, When die Veröffentlichungsangaben geprüft werden, Then
+  lautet der HACS-Anzeigename „Raumklima-Karte“, und die README beschreibt Temperatur- und
+  Feuchtesensoren mit je einem YAML-Beispiel und nennt den unveränderten Kartentyp
+  `custom:room-temperature-card`.
+
 ## Randfälle & Fehlerverhalten
 
 - Entität fehlt, `unavailable` oder `unknown` → „nicht verfügbar" (AC-9 bis AC-11).
@@ -226,6 +325,8 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
   `""`) gilt als nicht gesetzt; der Titel ist dann der Anzeigename bzw. die Entitäts-ID (AC-2, AC-3).
 - Karte in der Abschnittsansicht auf Mindestgröße verkleinert → Titel und Wert bleiben vollständig
   sichtbar (AC-35). Elternelement ohne feste Höhe → Höhe inhaltsbestimmt (AC-38).
+- Feuchtesensor: Zustände, fehlende Einheit und Live-Update wie bei Temperatur (AC-41 bis AC-43).
+  Sensor anderer Messgröße per YAML → neutral wie bisher (AC-45, AC-48).
 
 ## Nicht-funktionale Anforderungen
 
@@ -252,6 +353,8 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
 - Informationsdichte: minimal, kompakt für Dashboards mit vielen Karten.
 - In der Abschnittsansicht fluchtet die Karte mit benachbarten Karten: Sie füllt die zugewiesene
   Rasterhöhe, der Inhalt steht vertikal zentriert (AC-32 bis AC-35).
+- Luftfeuchtigkeit (v1.1.0): gleiche Darstellung wie Temperatur (Titel, große Zahl, Einheit „%“
+  klein und sekundär), kein Icon, keine Farbcodierung.
 
 ## Offene Punkte / Annahmen
 
@@ -262,8 +365,10 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
   der Sprache des Nutzers. Bei deutscher Einstellung ist es ein Komma (Beispiele in den AC).
 - **Annahme:** Die Konfigurationsprüfung verlangt die Domäne `sensor`. `device_class`
   kann bei der Konfiguration nicht geprüft werden, weil HA-Daten zu diesem Zeitpunkt
-  fehlen können. Ein Sensor ohne `device_class: temperature` wird daher trotzdem angezeigt.
-  Der Editor bietet nur Temperatursensoren an.
+  fehlen können. Ein Sensor mit anderer oder ohne `device_class` wird daher trotzdem angezeigt.
+  Der Editor bietet seit v1.1.0 Sensoren mit `device_class: temperature` und
+  `device_class: humidity` an (AC-50). Die Beispielkonfiguration sucht zuerst einen Temperatur-,
+  dann einen Feuchtesensor (AC-51).
 - **Annahme:** Ohne Anzeigenamen wird die Entitäts-ID als Titel angezeigt (Verhalten der Vorlage).
 - **Annahme:** Lange Raumnamen werden einzeilig mit Auslassungszeichen gekürzt.
 - **Annahme (Nachtrag 2026-12-13):** In der Panel-Ansicht wird nichts erzwungen: Gibt HA dort
@@ -277,3 +382,24 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
   Kartenauswahl, Zustände mit echten HA-Daten, Stabilität von `hass.locale`, echte Darstellung in
   Hell und Dunkel) sind in `docs/specs/room-temperature-card-ha-e2e.md` beschrieben. Sie ergänzen
   die Abdeckung der ACs dieser Spec und ändern sie nicht.
+- **Entschieden (Luftfeuchtigkeit, v1.1.0):** eine Entität pro Karte; Typ und Reponame bleiben;
+  Anzeigename „Raumklima-Karte“; Messgröße nach `device_class`; einheitlich eine
+  Nachkommastelle; Editor bietet Temperatur und Feuchte an; Beispielkonfiguration bevorzugt
+  Temperatur. Die Annahme oben zur Konfigurationsprüfung und zum Editor ist entsprechend
+  nachgezogen (siehe AC-50, AC-51).
+- **Annahme (v1.1.0, vom Menschen bestätigt (2026-12-13)):** Die zugängliche Bezeichnung in den
+  Zuständen „nicht verfügbar“ und „ungültiger Wert“ bleibt auch bei Feuchtesensoren unverändert
+  („Titel, nicht verfügbar“), also ohne das Wort „Luftfeuchtigkeit“. Für Temperatursensoren kommt
+  kein Wort „Temperatur“ hinzu (AC-45, Regressionsschutz).
+- **Annahme (v1.1.0, vom Menschen bestätigt (2026-12-13)):** Die Messgröße wird bei der Anzeige
+  aus den aktuellen HA-Daten ermittelt. Fehlt die `device_class` (z. B. Daten noch nicht
+  geladen), wird neutral wie in v1.0.3 dargestellt.
+- **Annahme (v1.1.0, vom Menschen bestätigt (2026-12-13)):** Der Platzhalter in den
+  Fehlermeldungen (`z. B. entity: sensor.temperatur`, AC-15) und in der Beispielkonfiguration
+  bleibt unverändert. Die Feldbezeichnung im Editor bleibt „Entität“. Die Spec-Überschrift
+  „Raumtemperatur-Karte“ und der Dateiname bleiben aus Gründen der Nachvollziehbarkeit bestehen.
+- **Annahme (v1.1.0, vom Menschen bestätigt (2026-12-13)):** Wird der HACS-Anzeigename geändert,
+  sehen bestehende HACS-Installationen den neuen Namen nach dem Update. Eine Neuinstallation ist
+  nicht nötig. In der echten HA-Instanz ist das zu prüfen, es ist aber nicht Teil der ACs.
+- **Abgrenzung (vom Menschen bestätigt (2026-12-13)):** Ob die E2E-Spec um Feuchte-Prüfungen gegen
+  die HA-Dev-Instanz erweitert wird, ist eine eigene Entscheidung und nicht Teil dieses Nachtrags.
