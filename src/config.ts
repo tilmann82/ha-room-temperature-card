@@ -14,7 +14,7 @@ function validateEntity(entity: unknown): string {
   }
   if (!entity.startsWith("sensor.")) {
     throw new Error(
-      `Die Entität „${entity}“ ist kein Temperatursensor. Bitte eine Entität der Domäne sensor. angeben, z. B. sensor.temperatur`,
+      `Die Entität „${entity}“ ist kein Sensor. Bitte eine Entität der Domäne sensor. angeben, z. B. sensor.temperatur`,
     );
   }
   return entity;
@@ -33,14 +33,24 @@ function validateTapAction(tapAction: unknown): TapAction {
   return tapAction as TapAction;
 }
 
-/** Liefert die erste Temperatur-Sensor-Entität (Domäne sensor, device_class temperature). */
-export function findTemperatureEntity(hass?: Hass): string | undefined {
-  if (!hass) return undefined;
-  return Object.keys(hass.states).find(
+/** Liefert die erste Sensor-Entität (Domäne sensor) mit passender device_class. */
+export function findSensorByDeviceClass(
+  hass: Hass | undefined,
+  deviceClass: string,
+): string | undefined {
+  const states = hass?.states;
+  if (!states) return undefined;
+  return Object.keys(states).find(
     (entityId) =>
       entityId.startsWith("sensor.") &&
-      hass.states[entityId]?.attributes.device_class === "temperature",
+      Object.hasOwn(states, entityId) &&
+      states[entityId]?.attributes?.device_class === deviceClass,
   );
+}
+
+/** Liefert die erste Temperatur-Sensor-Entität (Domäne sensor, device_class temperature). */
+export function findTemperatureEntity(hass?: Hass): string | undefined {
+  return findSensorByDeviceClass(hass, "temperature");
 }
 
 /** Prüft die YAML-/UI-Konfiguration und liefert verständliche Fehlermeldungen. */

@@ -131,8 +131,25 @@ describe("room-temperature-card stub config", () => {
     expect(entityOfStub(hass)).toBe("sensor.kueche");
   });
 
-  it("AC-26: falls back to the placeholder sensor.temperatur without temperature sensors", () => {
+  // Angepasst (ADR 0006, Karten-Spec AC-51 erweitert AC-26): Ohne Temperatursensor wird ein
+  // Feuchtesensor vorgeschlagen; der Platzhalter gilt nur noch ohne beide (nächster Test).
+  it("Karten-Spec AC-51: uses a humidity sensor when there is no temperature sensor", () => {
     const hass = hassOf(sensor("sensor.luftfeuchte", "humidity"));
+
+    expect(entityOfStub(hass)).toBe("sensor.luftfeuchte");
+  });
+
+  it("Karten-Spec AC-51: prefers the temperature sensor over a humidity sensor", () => {
+    const hass = hassOf(
+      sensor("sensor.luftfeuchte", "humidity"),
+      sensor("sensor.bad", "temperature"),
+    );
+
+    expect(entityOfStub(hass)).toBe("sensor.bad");
+  });
+
+  it("Karten-Spec AC-51: falls back to the placeholder sensor.temperatur with only other device classes", () => {
+    const hass = hassOf(sensor("sensor.druck", "pressure"));
 
     expect(entityOfStub(hass)).toBe("sensor.temperatur");
   });

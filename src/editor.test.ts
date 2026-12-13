@@ -116,9 +116,10 @@ describe("room-temperature-card editor form", () => {
     expect(Object.keys(field("entity")?.selector ?? {})).toEqual(["entity"]);
   });
 
-  it("AC-28: restricts the entity selector to the sensor domain with device_class temperature", () => {
+  // Angepasst (ADR 0006, Karten-Spec AC-50 ersetzt AC-28): Filter erlaubt Temperatur und Feuchte.
+  it("Karten-Spec AC-50: restricts the entity selector to sensors with device_class temperature or humidity", () => {
     expect(field("entity")?.selector).toEqual({
-      entity: { filter: { domain: "sensor", device_class: "temperature" } },
+      entity: { filter: { domain: "sensor", device_class: ["temperature", "humidity"] } },
     });
   });
 

@@ -13,7 +13,9 @@ const SCHEMA: EditorField[] = [
   {
     name: "entity",
     required: true,
-    selector: { entity: { filter: { domain: "sensor", device_class: "temperature" } } },
+    selector: {
+      entity: { filter: { domain: "sensor", device_class: ["temperature", "humidity"] } },
+    },
   },
   { name: "name", selector: { text: {} } },
   {

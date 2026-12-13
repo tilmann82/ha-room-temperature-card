@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
-import { findTemperatureEntity, validateConfig } from "./config";
+import { findSensorByDeviceClass, findTemperatureEntity, validateConfig } from "./config";
 import { type CardView, computeView, INVALID_TEXT, UNAVAILABLE_TEXT } from "./display";
 import { type ConfigForm, getConfigForm } from "./editor-schema";
 import type { Hass, RoomTemperatureCardConfig } from "./types";
@@ -27,7 +27,12 @@ export class RoomTemperatureCard extends LitElement {
   }
 
   static getStubConfig(hass?: Hass): Partial<RoomTemperatureCardConfig> {
-    return { entity: findTemperatureEntity(hass) ?? "sensor.temperatur" };
+    return {
+      entity:
+        findTemperatureEntity(hass) ??
+        findSensorByDeviceClass(hass, "humidity") ??
+        "sensor.temperatur",
+    };
   }
 
   static getConfigForm(): ConfigForm {

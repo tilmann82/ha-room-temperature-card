@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findTemperatureEntity, validateConfig } from "./config";
+import { findSensorByDeviceClass, findTemperatureEntity, validateConfig } from "./config";
 import type { Hass, HassEntity } from "./types";
 
 const ENTITY_MESSAGE = "Bitte eine Entität angeben, z. B. entity: sensor.temperatur";
@@ -93,8 +93,10 @@ describe("validateConfig: entity", () => {
     expect(messageOf({ entity: ".temperatur" })).toBe(ENTITY_MESSAGE);
   });
 
+  // Angepasst (ADR 0006, Karten-Spec AC-47): Die Meldung ist neutral, "Temperatursensor" entfällt.
+  // Die frühere Erwartung /Temperatursensor.*sensor\./ ersetzt AC-47 (nächster describe-Block).
   it("AC-17: rejects a valid entity id from a domain other than sensor", () => {
-    expect(messageOf({ entity: "light.flur" })).toMatch(/Temperatursensor.*sensor\./);
+    expect(messageOf({ entity: "light.flur" })).toMatch(/kein Sensor.*sensor\./);
   });
 
   it("AC-17: uses a different message than the missing-entity one for a wrong domain", () => {
@@ -106,6 +108,30 @@ describe("validateConfig: entity", () => {
 
   it("AC-17: reports a malformed id with the entity message, not the domain message", () => {
     expect(messageOf({ entity: "light" })).toBe(ENTITY_MESSAGE);
+  });
+});
+
+describe("validateConfig: humidity sensors and neutral domain message", () => {
+  it("Karten-Spec AC-46: accepts a humidity sensor id as entity", () => {
+    const result = validateConfig({ type: CARD_TYPE, entity: "sensor.bad_luftfeuchtigkeit" });
+
+    expect(result.entity).toBe("sensor.bad_luftfeuchtigkeit");
+  });
+
+  it("Karten-Spec AC-47: names the entity in the wrong-domain message", () => {
+    expect(messageOf({ entity: "light.flur" })).toContain("light.flur");
+  });
+
+  it("Karten-Spec AC-47: states that the entity is not a sensor", () => {
+    expect(messageOf({ entity: "light.flur" })).toContain("kein Sensor");
+  });
+
+  it("Karten-Spec AC-47: asks for an entity of the domain sensor.", () => {
+    expect(messageOf({ entity: "light.flur" })).toContain("Domäne sensor.");
+  });
+
+  it("Karten-Spec AC-47: does not mention Temperatursensor in the wrong-domain message", () => {
+    expect(messageOf({ entity: "light.flur" })).not.toContain("Temperatursensor");
   });
 });
 
@@ -235,5 +261,33 @@ describe("findTemperatureEntity", () => {
 
   it("AC-26: returns undefined when hass is missing", () => {
     expect(findTemperatureEntity(undefined)).toBeUndefined();
+  });
+});
+
+describe("findSensorByDeviceClass", () => {
+  it("Karten-Spec AC-51: returns the first sensor with the requested device_class", () => {
+    const hass = hassWith(
+      stateOf("sensor.temp", "temperature"),
+      stateOf("sensor.feuchte_bad", "humidity"),
+      stateOf("sensor.feuchte_kueche", "humidity"),
+    );
+
+    expect(findSensorByDeviceClass(hass, "humidity")).toBe("sensor.feuchte_bad");
+  });
+
+  it("Karten-Spec AC-51: skips entities of other domains with the requested device_class", () => {
+    const hass = hassWith(stateOf("climate.heizung", "humidity"));
+
+    expect(findSensorByDeviceClass(hass, "humidity")).toBeUndefined();
+  });
+
+  it("Karten-Spec AC-51: returns undefined when no sensor has the device_class", () => {
+    const hass = hassWith(stateOf("sensor.temp", "temperature"));
+
+    expect(findSensorByDeviceClass(hass, "humidity")).toBeUndefined();
+  });
+
+  it("Karten-Spec AC-51: returns undefined when hass is missing", () => {
+    expect(findSensorByDeviceClass(undefined, "humidity")).toBeUndefined();
   });
 });
