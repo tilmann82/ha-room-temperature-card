@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="de" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>room-temperature-card fixture</title>
+    <style>
+      /*
+       * ANNAHME: Die Werte unten sind angenommene Standardwerte des HA-Default-Themes (nur fuer
+       * Tests). Sie wurden NICHT gegen eine konkrete HA-Version oder Datei geprueft. Kontrast- und
+       * axe-Ergebnisse der E2E-Tests gelten nur fuer diese Annahme.
+       */
+      :root[data-theme="light"] {
+        --primary-color: #03a9f4;
+        --primary-text-color: #212121;
+        --secondary-text-color: #727272;
+        --card-background-color: #ffffff;
+        --primary-background-color: #fafafa;
+        --ha-card-border-radius: 12px;
+      }
+      :root[data-theme="dark"] {
+        --primary-color: #03a9f4;
+        --primary-text-color: #e1e1e1;
+        --secondary-text-color: #9b9b9b;
+        --card-background-color: #1c1c1c;
+        --primary-background-color: #111111;
+        --ha-card-border-radius: 12px;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        background: var(--primary-background-color);
+        font-family: system-ui, sans-serif;
+      }
+      #host {
+        box-sizing: border-box;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="host"></div>
+    <script>
+      // Annahme: <ha-card> existiert ohne Home Assistant nicht. Dieser schlichte Ersatz bildet nur
+      // Hintergrund, Textfarbe und Radius nach (aus Theme-Variablen); Rahmen/Schatten fehlen bewusst.
+      class FixtureHaCard extends HTMLElement {
+        constructor() {
+          super();
+          const root = this.attachShadow({ mode: "open" });
+          root.innerHTML = `
+            <style>
+              :host {
+                display: block;
+                box-sizing: border-box;
+                background: var(--card-background-color);
+                color: var(--primary-text-color);
+                border-radius: var(--ha-card-border-radius, 12px);
+              }
+            </style>
+            <slot></slot>`;
+        }
+      }
+      customElements.define("ha-card", FixtureHaCard);
+    </script>
+    <script type="module" src="/room-temperature-card.js"></script>
+    <script>
+      window.mountCard = async ({ config, hass, theme, width, vars, clip }) => {
+        await customElements.whenDefined("room-temperature-card");
+        document.documentElement.dataset.theme = theme ?? "light";
+        const host = document.getElementById("host");
+        host.style.width = `${width}px`;
+        // clip: bildet einen Container mit overflow: hidden nach (wie das HA-Grid).
+        host.style.overflow = clip ? "hidden" : "";
+        host.replaceChildren();
+        for (const [name, value] of Object.entries(vars ?? {})) {
+          host.style.setProperty(name, value);
+        }
+        const card = document.createElement("room-temperature-card");
+        card.setConfig(config);
+        card.hass = hass;
+        host.appendChild(card);
+        await card.updateComplete;
+      };
+    </script>
+  </body>
+</html>
