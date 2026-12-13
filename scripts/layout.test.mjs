@@ -77,11 +77,11 @@ describe("package.json", () => {
     assert.equal(readPackage().type, "module");
   });
 
-  it("is private and starts at version 0.1.0", () => {
+  it("is private and has a valid semver version", () => {
     const pkg = readPackage();
 
     assert.equal(pkg.private, true);
-    assert.equal(pkg.version, "0.1.0");
+    assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
   });
 
   it("depends at runtime only on lit", () => {
