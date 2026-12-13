@@ -145,11 +145,20 @@ describe("docs: ADRs and specs", () => {
     "docs/specs/room-temperature-card-ha-e2e.md",
     "docs/design/apple-design-principles.md",
     "docs/protokolle/room-temperature-card-manuelle-pruefung.md",
+    "docs/protokolle/hacs-installation-manuelle-pruefung.md",
   ]) {
     it(`contains ${file}`, () => {
       assert.equal(isFile(...file.split("/")), true);
     });
   }
+
+  it("HACS installation protocol references ADR 0005 Inkrement 5 and release v0.1.0", () => {
+    const protocol = read("docs/protokolle/hacs-installation-manuelle-pruefung.md");
+
+    assert.match(protocol, /0005-eigenstaendiges-karten-repo-hacs\.md/);
+    assert.match(protocol, /Inkrement 5/);
+    assert.match(protocol, /v0\.1\.0/);
+  });
 
   for (const file of ["docs/adr/0001-stack.md", "docs/adr/0002-design-sprache.md"]) {
     it(`${file} carries the origin note (Software Factory, web apps/monorepo do not apply)`, () => {
@@ -180,6 +189,13 @@ describe("README.md (user documentation, German)", () => {
 
   it("exists", () => {
     assert.equal(isFile("README.md"), true);
+  });
+
+  it("no longer says the HACS release is still in progress or HACS installation unavailable", () => {
+    const text = readme().replace(/\s+/g, " ");
+
+    assert.doesNotMatch(text, /Release ist noch in Arbeit/);
+    assert.doesNotMatch(text, /Installation per HACS noch nicht/);
   });
 
   it("names the resource URL under /local/cards/", () => {

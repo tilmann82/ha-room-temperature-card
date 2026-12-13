@@ -6,9 +6,8 @@ ist per Tastatur bedienbar und lässt sich im visuellen Editor oder per YAML kon
 
 ![Raumtemperatur-Karte mit Raumname und Temperaturwert im hellen Theme](https://raw.githubusercontent.com/tilmann82/ha-room-temperature-card/main/docs/images/room-temperature-card.png)
 
-> **Status:** Die Veröffentlichung als HACS-Repository mit Release ist noch in Arbeit. Bis ein
-> Release existiert, funktioniert die Installation per HACS noch nicht; nutze bis dahin die
-> Installation von Hand.
+> **Status:** Release v0.1.0 ist veröffentlicht. Die Installation per HACS ist als
+> benutzerdefiniertes Repository möglich (siehe unten).
 
 ## Installation
 
