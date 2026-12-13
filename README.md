@@ -77,6 +77,14 @@ Commits, Issues oder Logs.
 
 Arbeitsweise und Regeln stehen in `CLAUDE.md`, Entscheidungen in `docs/adr/`, Anforderungen in `docs/specs/`.
 
+### Release erstellen
+
+1. Version in `package.json` erhöhen und committen.
+2. Tag `vX.Y.Z` setzen (z. B. `v0.1.0`) und pushen.
+
+Der Workflow `release.yml` prüft den Tag gegen die Version in `package.json`
+(`scripts/verify-release-tag.mjs`) und lädt das Asset `room-temperature-card.js` zum Release hoch.
+
 ## Lizenz
 
 MIT, siehe `LICENSE`.

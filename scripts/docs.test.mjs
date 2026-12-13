@@ -209,6 +209,30 @@ describe("README.md (user documentation, German)", () => {
     assert.match(readme(), /von Hand/i);
   });
 
+  describe("release process for contributors (H3)", () => {
+    const releaseSection = () => {
+      const match = /^#{1,4}\s+.*Release.*$/im.exec(readme());
+
+      return match ? readme().slice(match.index) : "";
+    };
+
+    it("H3: has a release heading", () => {
+      assert.match(readme(), /^#{1,4}\s+.*Release.*$/im);
+    });
+
+    it("H3: tells to bump the version in package.json", () => {
+      assert.match(releaseSection(), /package\.json/);
+    });
+
+    it("H3: names the tag format vX.Y.Z or v0.1.0", () => {
+      assert.match(releaseSection(), /v(X\.Y\.Z|\d+\.\d+\.\d+)/);
+    });
+
+    it("H3: names the release workflow or the asset room-temperature-card.js", () => {
+      assert.match(releaseSection(), /release\.yml|room-temperature-card\.js/);
+    });
+  });
+
   it("warns that only one dev instance may run on port 8123", () => {
     assert.match(readme(), /8123/);
     assert.match(readme(), /nur eine/i);

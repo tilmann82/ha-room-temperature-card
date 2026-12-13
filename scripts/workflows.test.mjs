@@ -185,6 +185,10 @@ describe("release.yml", () => {
     assert.doesNotMatch(release(), /dist\/\*/);
   });
 
+  it("H1: fails the release when the asset file is missing (fail_on_unmatched_files)", () => {
+    assert.match(release(), /^\s+fail_on_unmatched_files:\s*true\s*$/m);
+  });
+
   it("generates release notes", () => {
     assert.match(release(), /generate_release_notes:\s*true/);
   });
