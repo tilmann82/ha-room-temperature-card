@@ -164,6 +164,9 @@ const ALLOWED_DIRECTORIES = [
   "e2e-ha/",
   "test-support/",
   "scripts/",
+  ".claude/",
+  "docs/",
+  ".github/ISSUE_TEMPLATE/",
   "dev/homeassistant/docker-compose.yml",
   "dev/homeassistant/config/.gitkeep",
   "dev/homeassistant/config/configuration.yaml",
@@ -179,6 +182,10 @@ const ALLOWED_ROOT_FILES = [
   ".env.example",
   ".gitignore",
   ".nvmrc",
+  "CLAUDE.md",
+  "README.md",
+  "LICENSE",
+  ".github/PULL_REQUEST_TEMPLATE.md",
 ];
 const isAllowedPath = (file) =>
   ALLOWED_ROOT_FILES.includes(file) ||
