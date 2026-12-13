@@ -1,6 +1,7 @@
 // Tests for increment 3 of ADR 0005: factory rules and documents in the standalone card repo.
 // Run with: node --test scripts/docs.test.mjs
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
@@ -236,6 +237,81 @@ describe("README.md (user documentation, German)", () => {
   it("warns that only one dev instance may run on port 8123", () => {
     assert.match(readme(), /8123/);
     assert.match(readme(), /nur eine/i);
+  });
+
+  describe("images for the HACS validation (hacs/action checks for `![` or `<img` in the README)", () => {
+    const REPO_RAW = "https://raw.githubusercontent.com/tilmann82/ha-room-temperature-card/";
+    const MAX_BYTES = 500 * 1024;
+    const images = () => {
+      const markdown = [...readme().matchAll(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)].map(
+        (match) => ({ alt: match[1].trim(), src: match[2] }),
+      );
+      const html = [...readme().matchAll(/<img\b[^>]*>/gi)].map((match) => ({
+        alt: /\balt\s*=\s*"([^"]*)"/i.exec(match[0])?.[1].trim() ?? "",
+        src: /\bsrc\s*=\s*"([^"]*)"/i.exec(match[0])?.[1] ?? "",
+      }));
+
+      return [...markdown, ...html];
+    };
+    const localPath = (src) =>
+      src.startsWith(REPO_RAW) ? src.slice(REPO_RAW.length).replace(/^[^/]+\//, "") : src;
+
+    it("contains at least one image", () => {
+      assert.ok(images().length > 0);
+    });
+
+    it("gives every image a non-empty alt text", () => {
+      const withoutAlt = images().filter((image) => image.alt === "");
+
+      assert.ok(images().length > 0);
+      assert.deepEqual(withoutAlt, []);
+    });
+
+    it("references only files in docs/images/ (relative or raw.githubusercontent.com of this repo)", () => {
+      const foreign = images().filter(
+        (image) =>
+          !(
+            image.src.startsWith("docs/images/") ||
+            (image.src.startsWith(REPO_RAW) && localPath(image.src).startsWith("docs/images/"))
+          ),
+      );
+
+      assert.ok(images().length > 0);
+      assert.deepEqual(foreign, []);
+    });
+
+    it("references existing PNG, JPG, WebP or SVG files", () => {
+      const bad = images().filter(
+        (image) =>
+          !/\.(png|jpe?g|webp|svg)$/i.test(image.src) ||
+          !isFile(...localPath(image.src).split("/")),
+      );
+
+      assert.ok(images().length > 0);
+      assert.deepEqual(bad, []);
+    });
+
+    it("keeps every referenced image below 500 KB", () => {
+      const tooLarge = images().filter(
+        (image) =>
+          !isFile(...localPath(image.src).split("/")) ||
+          statSync(path(...localPath(image.src).split("/"))).size >= MAX_BYTES,
+      );
+
+      assert.ok(images().length > 0);
+      assert.deepEqual(tooLarge, []);
+    });
+
+    it("does not gitignore any referenced image", () => {
+      const ignored = images()
+        .map((image) => localPath(image.src))
+        .filter(
+          (file) => spawnSync("git", ["check-ignore", "--quiet", file], { cwd: ROOT }).status === 0,
+        );
+
+      assert.ok(images().length > 0);
+      assert.deepEqual(ignored, []);
+    });
   });
 });
 

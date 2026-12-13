@@ -166,6 +166,7 @@ const ALLOWED_DIRECTORIES = [
   "scripts/",
   ".claude/",
   "docs/",
+  "docs/images/",
   ".github/ISSUE_TEMPLATE/",
   ".github/workflows/",
   "dev/homeassistant/docker-compose.yml",
@@ -249,5 +250,9 @@ describe("copy allowlist: no secrets or runtime data", () => {
   it("rejects an unexpected file such as secrets.json (allowlist sanity check)", () => {
     assert.equal(isAllowedPath("secrets.json"), false);
     assert.equal(isAllowedPath("src/config.ts"), true);
+  });
+
+  it("allows README screenshots in docs/images/", () => {
+    assert.equal(isAllowedPath("docs/images/room-temperature-card.png"), true);
   });
 });
