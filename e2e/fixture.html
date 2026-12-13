@@ -63,11 +63,13 @@
     </script>
     <script type="module" src="/room-temperature-card.js"></script>
     <script>
-      window.mountCard = async ({ config, hass, theme, width, vars, clip }) => {
+      window.mountCard = async ({ config, hass, theme, width, height, vars, clip }) => {
         await customElements.whenDefined("room-temperature-card");
         document.documentElement.dataset.theme = theme ?? "light";
         const host = document.getElementById("host");
         host.style.width = `${width}px`;
+        // height: bildet eine zugewiesene Rasterhoehe nach (Abschnittsansicht); ohne Angabe auto.
+        host.style.height = height ? `${height}px` : "";
         // clip: bildet einen Container mit overflow: hidden nach (wie das HA-Grid).
         host.style.overflow = clip ? "hidden" : "";
         host.replaceChildren();

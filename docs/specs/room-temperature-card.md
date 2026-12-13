@@ -6,6 +6,7 @@
 - **Status:** Freigegeben
 - **Art:** HA-Karte
 - **Datum:** 2026-12-12
+- **Nachtrag:** 2026-12-13, Größe in der Abschnittsansicht (AC-32 bis AC-38)
 
 ## Problem
 
@@ -171,6 +172,46 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
   Then sind Titel und Wert vollständig lesbar, ohne Überlauf und ohne abgeschnittenen Wert
   (lange Raumnamen dürfen gekürzt werden).
 
+### Größe in der Abschnittsansicht (Nachtrag 2026-12-13)
+
+- **Status:** Nachtrag 2026-12-13
+- **Begründung:** Ohne eigene Rastervorgabe ist die Karte in der Abschnittsansicht (Sections View)
+  nur etwa 1,7 Rasterzeilen hoch (Inhalt ca. 100 px, eine Zeile 56 px plus 8 px Abstand) und
+  fluchtet daher nicht mit benachbarten Karten; eine Standardgröße von 2 Zeilen × 6 Spalten und
+  eine Karte, die die zugewiesene Höhe ausfüllt, beheben das ohne neue Konfigurationsoptionen.
+- **Nicht-Ziele:** keine neuen Konfigurationsoptionen; kein Eingriff in die Masonry-Ansicht (dort
+  bleibt die Höhe inhaltsbestimmt). Vom Nutzer im Layout-Reiter gesetzte `grid_options` haben
+  Vorrang; das ist HA-Verhalten und wird nicht von der Karte umgesetzt.
+
+- **AC-32:** Given eine Karteninstanz mit beliebiger gültiger Konfiguration, When HA die
+  Rastervorgaben der Karte abfragt (`getGridOptions()`), Then erhält es genau `rows: 2`,
+  `columns: 6`, `min_rows: 2` und `min_columns: 3`.
+- **AC-33:** Given die Karte steht in einem Elternelement mit fester Höhe (z. B. 120 px, entspricht
+  2 Rasterzeilen, und 200 px) und fester Breite, When sie gerendert wird, Then entspricht die
+  gemessene Höhe der äußeren Kartenfläche (`ha-card`) der Höhe des Elternelements (Toleranz ±1 px).
+- **AC-34:** Given die Karte füllt ein Elternelement fester Höhe aus (120 px und 200 px), When sie
+  jeweils im Zustand Wert, „nicht verfügbar" und „ungültiger Wert" gerendert wird, Then liegt die
+  vertikale Mitte des Inhaltsblocks (Titel + Wert bzw. Zustandstext) bei der vertikalen Mitte der
+  Kartenfläche (Toleranz ±2 px).
+- **AC-35:** Given ein Elternelement in Mindestgröße (Höhe 120 px = 2 Zeilen, Breite 150 px) und
+  ein Wert mit Einheit (z. B. „-23,5 °C"), When die Karte gerendert wird, Then sind Titel und Wert
+  vollständig sichtbar: Der Inhalt läuft weder vertikal noch horizontal über die Kartenfläche
+  hinaus, und kein Teil von Titel oder Wert wird abgeschnitten (lange Raumnamen dürfen wie in
+  AC-31 gekürzt werden).
+- **AC-36:** Given die Karte füllt ein Elternelement fester Höhe aus, When sie per Tastatur
+  fokussiert, angetippt oder per Enter/Leertaste ausgelöst wird, Then gelten AC-20 bis AC-24
+  unverändert: Der Fokusindikator ist um die gesamte Kartenfläche vollständig sichtbar, die
+  Tap-Aktion wird auf der gesamten Kartenfläche ausgelöst (auch im Leerraum ober- und unterhalb
+  des Inhalts), und bei `action: none` bleibt die Karte nicht fokussierbar.
+- **AC-37:** Given die Änderungen dieses Nachtrags, When die bestehenden Tests zu AC-1 bis AC-31
+  ausgeführt werden, Then sind sie ohne Anpassung grün; insbesondere bleiben Zustandstexte,
+  Statusansage (AC-13), Darstellung in Hell/Dunkel mit Kontrast AA (AC-30) und der Rückgabewert
+  von `getCardSize()` gegenüber v1.0.2 unverändert.
+- **AC-38:** Given die Karte steht in einem Elternelement ohne festgelegte Höhe (wie in der
+  Masonry-Ansicht), When sie gerendert wird, Then ist ihre Höhe inhaltsbestimmt und entspricht
+  der Höhe in v1.0.2 (Toleranz ±1 px); es wird keine Mindesthöhe erzwungen und kein zusätzlicher
+  Leerraum erzeugt.
+
 ## Randfälle & Fehlerverhalten
 
 - Entität fehlt, `unavailable` oder `unknown` → „nicht verfügbar" (AC-9 bis AC-11).
@@ -183,6 +224,8 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
 - Sehr lange Raumnamen → gekürzt mit Auslassungszeichen, vollständiger Name bleibt zugänglich (AC-31).
 - Ein leerer oder nur aus Leerzeichen bestehender `name` (der Editor sendet beim Leeren des Feldes
   `""`) gilt als nicht gesetzt; der Titel ist dann der Anzeigename bzw. die Entitäts-ID (AC-2, AC-3).
+- Karte in der Abschnittsansicht auf Mindestgröße verkleinert → Titel und Wert bleiben vollständig
+  sichtbar (AC-35). Elternelement ohne feste Höhe → Höhe inhaltsbestimmt (AC-38).
 
 ## Nicht-funktionale Anforderungen
 
@@ -207,6 +250,8 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
   es nicht (siehe AC-14).
 - Interaktive Karte zeigt visuelles Feedback bei Hover/Druck, dezent und kurz.
 - Informationsdichte: minimal, kompakt für Dashboards mit vielen Karten.
+- In der Abschnittsansicht fluchtet die Karte mit benachbarten Karten: Sie füllt die zugewiesene
+  Rasterhöhe, der Inhalt steht vertikal zentriert (AC-32 bis AC-35).
 
 ## Offene Punkte / Annahmen
 
@@ -221,6 +266,10 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
   Der Editor bietet nur Temperatursensoren an.
 - **Annahme:** Ohne Anzeigenamen wird die Entitäts-ID als Titel angezeigt (Verhalten der Vorlage).
 - **Annahme:** Lange Raumnamen werden einzeilig mit Auslassungszeichen gekürzt.
+- **Annahme (Nachtrag 2026-12-13):** In der Panel-Ansicht wird nichts erzwungen: Gibt HA dort
+  keine feste Höhe vor, gilt AC-38 (inhaltsbestimmt); gibt das Elternelement eine Höhe vor, füllt
+  die Karte sie wie in AC-33 aus. Die Prüfung in der echten HA-Instanz (Abschnitts-, Masonry- und
+  Panel-Ansicht) ist wünschenswert, aber nicht Teil der ACs.
 - **Entschieden (ADR 0003, Entscheidung 2A):** Die Lücken der Vorlage werden nur in dieser
   Karte geschlossen. Der Backport in `templates/ha-card` ist eine Folgeaufgabe mit eigener
   Mini-Spec bzw. Issue (siehe Folgeaufgaben in ADR 0003).

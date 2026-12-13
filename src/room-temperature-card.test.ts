@@ -1077,3 +1077,23 @@ describe("room-temperature-card rendering: no data yet", () => {
     expect(shownText(card)).toBe("");
   });
 });
+
+describe("room-temperature-card sections view size (Karten-Spec AC-32, AC-37)", () => {
+  it("Karten-Spec AC-32: getGridOptions returns 2 rows, 6 columns, min 2 rows and min 3 columns", async () => {
+    const card = await mountCard(makeHass());
+
+    expect(card.getGridOptions()).toEqual({ rows: 2, columns: 6, min_rows: 2, min_columns: 3 });
+  });
+
+  it("Karten-Spec AC-32: getGridOptions is the same for a config with name and action none", async () => {
+    const card = await mountCard(makeHass(), { name: "Küche", tap_action: { action: "none" } });
+
+    expect(card.getGridOptions()).toEqual({ rows: 2, columns: 6, min_rows: 2, min_columns: 3 });
+  });
+
+  it("Karten-Spec AC-37: getCardSize stays 2 as in v1.0.2", async () => {
+    const card = await mountCard(makeHass());
+
+    expect(card.getCardSize()).toBe(2);
+  });
+});

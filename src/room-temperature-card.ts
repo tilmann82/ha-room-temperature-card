@@ -22,6 +22,10 @@ export class RoomTemperatureCard extends LitElement {
     return 2;
   }
 
+  getGridOptions(): { rows: number; columns: number; min_rows: number; min_columns: number } {
+    return { rows: 2, columns: 6, min_rows: 2, min_columns: 3 };
+  }
+
   static getStubConfig(hass?: Hass): Partial<RoomTemperatureCardConfig> {
     return { entity: findTemperatureEntity(hass) ?? "sensor.temperatur" };
   }
@@ -33,9 +37,14 @@ export class RoomTemperatureCard extends LitElement {
   static override styles = css`
     :host {
       display: block;
+      height: 100%;
       min-width: 0;
     }
     ha-card {
+      height: 100%;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
       min-width: 0;
       padding: 16px;
       border-radius: var(--ha-card-border-radius, 12px);
@@ -46,6 +55,7 @@ export class RoomTemperatureCard extends LitElement {
       font-size: 0.8125rem; /* Footnote */
       line-height: 1.25;
       letter-spacing: 0.01em;
+      margin-top: auto;
       margin-bottom: 4px;
       white-space: nowrap;
       overflow: hidden;
@@ -58,6 +68,7 @@ export class RoomTemperatureCard extends LitElement {
       font-weight: 600;
       letter-spacing: -0.02em;
       line-height: 1.1;
+      margin-bottom: auto;
       font-variant-numeric: tabular-nums;
     }
     .unit {
