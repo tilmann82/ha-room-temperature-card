@@ -69,7 +69,7 @@ export async function readCardYaml(page: Page): Promise<string> {
   await page.getByRole("button", { name: "Code-Editor anzeigen" }).click();
   const editor = page.locator("hui-dialog-edit-card .cm-content");
   await editor.waitFor();
-  // biome-ignore lint/performance/useDomNodeTextContent: textContent verliert die Zeilenumbrüche des Editors, die parseEntityFromYaml braucht.
+  // innerText statt textContent: textContent verliert die Zeilenumbrüche des Editors, die parseEntityFromYaml braucht.
   return editor.innerText();
 }
 
