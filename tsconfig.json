@@ -12,9 +12,17 @@
     "verbatimModuleSyntax": true,
     "resolveJsonModule": true,
     "noEmit": true,
-    "types": ["vite/client"],
+    "types": ["vite/client", "node"],
     "allowJs": true,
     "checkJs": true
   },
-  "include": ["src", "e2e", "test-support", "vite.config.ts", "playwright.config.ts"]
+  "include": [
+    "src",
+    "e2e",
+    "test-support",
+    "e2e-ha",
+    "vite.config.ts",
+    "playwright.config.ts",
+    "playwright.ha.config.ts"
+  ]
 }

@@ -1,0 +1,12 @@
+# Lokale Home-Assistant-Testinstanz für Karten-Entwicklung.
+# Start: pnpm ha:up  →  http://localhost:8123
+# Gebaute Karten liegen unter /local/cards/ (siehe dist → dev/homeassistant/config/www/cards, per pnpm deploy:dev).
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:2026.12.2
+    container_name: rtc-homeassistant
+    ports:
+      - "8123:8123"
+    volumes:
+      - ./config:/config
+    restart: unless-stopped

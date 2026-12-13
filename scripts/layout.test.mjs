@@ -158,7 +158,16 @@ describe(".gitignore", () => {
 });
 
 // ALLOWLIST: the single place to extend when later increments add files or directories.
-const ALLOWED_DIRECTORIES = ["src/", "e2e/", "test-support/", "scripts/"];
+const ALLOWED_DIRECTORIES = [
+  "src/",
+  "e2e/",
+  "e2e-ha/",
+  "test-support/",
+  "scripts/",
+  "dev/homeassistant/docker-compose.yml",
+  "dev/homeassistant/config/.gitkeep",
+  "dev/homeassistant/config/configuration.yaml",
+];
 const ALLOWED_ROOT_FILES = [
   "package.json",
   "pnpm-lock.yaml",
@@ -166,6 +175,8 @@ const ALLOWED_ROOT_FILES = [
   "biome.json",
   "vite.config.ts",
   "playwright.config.ts",
+  "playwright.ha.config.ts",
+  ".env.example",
   ".gitignore",
   ".nvmrc",
 ];
