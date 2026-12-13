@@ -972,6 +972,34 @@ describe("room-temperature-card focus handling after activation", () => {
     expect(focusedInside(card)).toBeNull();
   });
 
+  it("AC-24: card is already unfocused when hass-action fires on a mouse click", async () => {
+    const card = await mountCard(makeHass({ state: "21.46" }));
+    const target = requireButton(card);
+    target.focus();
+    let focusedDuringEvent: Element | null | undefined;
+    card.addEventListener("hass-action", () => {
+      focusedDuringEvent = focusedInside(card);
+    });
+
+    mouseClick(target);
+
+    expect(focusedDuringEvent).toBeNull();
+  });
+
+  it("AC-24: card is still focused when hass-action fires with detail 0", async () => {
+    const card = await mountCard(makeHass({ state: "21.46" }));
+    const target = requireButton(card);
+    target.focus();
+    let focusedDuringEvent: Element | null | undefined;
+    card.addEventListener("hass-action", () => {
+      focusedDuringEvent = focusedInside(card);
+    });
+
+    target.click();
+
+    expect(focusedDuringEvent).toBe(target);
+  });
+
   it("AC-24: keeps focus on the card after Enter", async () => {
     const card = await mountCard(makeHass({ state: "21.46" }));
     const target = requireButton(card);

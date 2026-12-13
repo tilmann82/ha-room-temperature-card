@@ -115,11 +115,12 @@ export class RoomTemperatureCard extends LitElement {
   }
 
   private readonly handleClick = (event: MouseEvent): void => {
-    this.fireAction();
-    // Pointer clicks (detail > 0) drop focus: HA returns focus to the card when the
-    // more-info dialog closes, and Safari would then show it as :focus-visible.
-    // Keyboard/synthetic clicks (detail === 0) keep focus.
+    // Pointer clicks (detail > 0) drop focus BEFORE firing: HA records the focused
+    // node synchronously when hass-action opens the dialog and refocuses it on close;
+    // Safari shows that programmatic refocus as :focus-visible. Blurring afterwards
+    // is too late. Keyboard/synthetic clicks (detail === 0) keep focus.
     if (event.detail > 0) (event.currentTarget as HTMLElement).blur();
+    this.fireAction();
   };
 
   private readonly handleKeydown = (event: KeyboardEvent): void => {
