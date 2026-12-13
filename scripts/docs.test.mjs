@@ -262,7 +262,7 @@ describe("GitHub templates", () => {
     assert.ok(listFiles(".github/ISSUE_TEMPLATE").length > 0);
   });
 
-  it("has no validate.yml yet (increment 5)", () => {
-    assert.equal(existsSync(path(".github", "workflows", "validate.yml")), false);
+  it("has validate.yml (increment 5)", () => {
+    assert.equal(existsSync(path(".github", "workflows", "validate.yml")), true);
   });
 });

@@ -45,17 +45,17 @@ describe("workflow files present", () => {
     });
   }
 
-  it("has no validate.yml yet (increment 5)", () => {
-    assert.equal(existsSync(workflowPath("validate.yml")), false);
+  it("has .github/workflows/validate.yml (increment 5)", () => {
+    assert.equal(existsSync(workflowPath("validate.yml")), true);
   });
 });
 
 describe("all workflows: hardening", () => {
-  it("finds at least three workflow files", () => {
-    assert.ok(workflowFiles().length >= 3);
+  it("finds at least four workflow files", () => {
+    assert.ok(workflowFiles().length >= 4);
   });
 
-  for (const file of ["ci.yml", "codeql.yml", "release.yml"]) {
+  for (const file of ["ci.yml", "codeql.yml", "release.yml", "validate.yml"]) {
     it(`${file}: every uses: is pinned to a 40-character SHA with a version comment`, () => {
       const uses = usesLines(readWorkflow(file));
 
@@ -79,7 +79,8 @@ describe("all workflows: hardening", () => {
         .map((line, index) => ({ line, index }))
         .filter(({ line }) => /uses:\s+actions\/checkout@/.test(line));
 
-      assert.ok(checkouts.length > 0);
+      // validate.yml: the HACS action is a docker action and may run without a checkout.
+      if (file !== "validate.yml") assert.ok(checkouts.length > 0);
       for (const { index } of checkouts) {
         assert.ok(
           stepBlock(lines, index).some((line) => /^\s*persist-credentials:\s*false\s*$/.test(line)),
@@ -196,6 +197,51 @@ describe("release.yml", () => {
   it("is neither a draft nor a pre-release", () => {
     assert.doesNotMatch(release(), /draft:\s*true/);
     assert.doesNotMatch(release(), /prerelease:\s*true/);
+  });
+});
+
+describe("validate.yml", () => {
+  const validate = () => stripComments(readWorkflow("validate.yml"));
+
+  it("runs the official hacs/action", () => {
+    assert.match(validate(), /uses:\s+hacs\/action@/);
+  });
+
+  it("validates category plugin", () => {
+    assert.match(validate(), /^\s+category:\s*["']?plugin["']?\s*$/m);
+  });
+
+  for (const [label, pattern] of [
+    ["push", /^\s+push:/m],
+    ["pull_request", /^\s+pull_request:/m],
+    ["schedule with a cron entry", /^\s+schedule:\s*\n\s+- cron:\s*["'][^"']+["']/m],
+    ["workflow_dispatch", /^\s+workflow_dispatch:/m],
+  ]) {
+    it(`triggers on ${label}`, () => {
+      assert.match(validate(), /^on:/m);
+      assert.match(validate(), pattern);
+    });
+  }
+
+  it("runs the schedule weekly (fixed weekday, other date fields are wildcards)", () => {
+    assert.match(validate(), /cron:\s*["']\S+ \S+ \* \* [0-6]["']/);
+  });
+
+  it("has empty top-level permissions and grants nothing", () => {
+    assert.match(validate(), /^permissions:\s*\{\}\s*$/m);
+    assert.doesNotMatch(validate(), /^\s+(contents|pull-requests|issues):\s*(read|write)\b/m);
+  });
+
+  it("ignores only the brands check (integration-only)", () => {
+    assert.match(validate(), /^\s+ignore:\s*["']?brands["']?\s*$/m);
+  });
+
+  it("disables PR comments because permissions are empty", () => {
+    assert.match(validate(), /^\s+comment:\s*["']?false["']?\s*$/m);
+  });
+
+  it("needs no secret (only the default github.token may be referenced)", () => {
+    assert.doesNotMatch(validate(), /secrets\.(?!GITHUB_TOKEN)/);
   });
 });
 

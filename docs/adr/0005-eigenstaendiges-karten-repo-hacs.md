@@ -317,6 +317,12 @@ ha-room-temperature-card/
    bricht vor dem Build ab.
 8. **Supply Chain in Workflows** (`hacs/action` ist eine Docker-Action von Dritten). Gegenmittel:
    SHA-Pin, `permissions: {}`, Dependabot.
+   *Restrisiko (akzeptiert):* Der SHA-Pin fixiert nur die `action.yml`; diese startet
+   `docker://ghcr.io/hacs/action:main`, dessen Tag sich jederzeit ändern kann. Der ausgeführte Code
+   ist damit nicht festgelegt. Wir belassen den Pin bei der Action-SHA, weil der Schaden durch
+   `permissions: {}` und fehlende Secrets begrenzt ist und Dependabot die Action weiter aktualisiert.
+   Alternative: eigener Schritt mit `docker://ghcr.io/hacs/action@sha256:…` (Image-Digest) fixiert
+   den Code, verliert aber die Dependabot-Updates und erfordert manuelles Nachziehen.
 
 ## Teststrategie
 
@@ -390,3 +396,8 @@ Hauptgespräch nach Freigabe.
 5. **Erstes Release und Monorepo-Original:** `v0.1.0`. Das Original in `cards/room-temperature/`
    wird eingefroren (Hinweis auf das neue Repo, keine Weiterentwicklung mehr dort); umgesetzt in
    Inkrement 6.
+
+## Nachtrag (2026-12-13)
+
+`validate.yml` ist umgesetzt (Inkrement 5); der Erst-Lauf auf GitHub steht aus. Restrisiko zum
+Docker-Image der `hacs/action` siehe Risiko 8.
