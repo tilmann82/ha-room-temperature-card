@@ -106,10 +106,13 @@ kann man es herauslösen.
 
 **Rundungsfalle (für 1A verbindlich):** Der Vergleichswert muss mit **demselben** Verfahren
 gerundet werden wie die Anzeige. `Math.round(x * 10) / 10` ist dafür **nicht** geeignet.
-Beispiel: Der Zustand `60.05` wird von `Intl.NumberFormat` als „60,0“ angezeigt, denn der
-Gleitkommawert liegt knapp unter 60,05. `Math.round(600.5)` ergibt dagegen 60,1. Die Karte würde
-also bei angezeigtem „60,0“ warnen, das verletzt AC-61. Auch bei negativen Halbwerten weichen beide
-Verfahren voneinander ab (`Intl` rundet von null weg, `Math.round` rundet Richtung +∞). Festlegung:
+Beispiele bei `warn_above: 60`: Der Zustand `60.04` wird von `Intl.NumberFormat` als „60,0“
+angezeigt, also keine Warnung. Der Zustand `60.05` wird als „60,1“ angezeigt (Rundung halb von
+null weg), also Warnung. Bei positiven Werten stimmt `Math.round` hier noch überein, bei negativen
+Halbwerten weichen beide Verfahren aber voneinander ab (`Intl` rundet von null weg, `Math.round`
+rundet Richtung +∞): `-0.05` wird als „-0,1“ angezeigt, `Math.round(-0.5) / 10` ergibt dagegen
+`-0`. Bei `warn_below: 0` würde die Karte also trotz angezeigtem „-0,1“ nicht warnen, das verletzt
+AC-61. Festlegung:
 Der Vergleichswert entsteht aus derselben Rundung mit einem festen, gebietsschemaunabhängigen
 Format ohne Tausendertrennzeichen (z. B. `Intl.NumberFormat("en", { minimumFractionDigits: 1,
 maximumFractionDigits: 1, useGrouping: false })`) und wird danach mit `Number()` zurückgelesen. Der

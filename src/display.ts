@@ -11,6 +11,7 @@ export interface CardView {
   kind: "value" | "unavailable" | "invalid";
   value?: string;
   unit?: string;
+  warning?: "high" | "low";
   accessibleLabel: string;
 }
 
@@ -69,6 +70,34 @@ function parseNumber(state: string): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+export const WARNING_TEXT = { high: "hoch", low: "niedrig" } as const;
+
+/** Rounds like the display (one decimal, same as `formatTemperature`), locale independent. */
+function roundToDisplay(value: number): number {
+  return Number(
+    new Intl.NumberFormat("en", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+      useGrouping: false,
+    }).format(value),
+  );
+}
+
+function computeWarning(number: number, config: RoomTemperatureCardConfig): CardView["warning"] {
+  const { warn_above, warn_below } = config;
+  if (warn_above === undefined && warn_below === undefined) {
+    return undefined;
+  }
+  const shown = roundToDisplay(number);
+  if (warn_above !== undefined && shown > warn_above) {
+    return "high";
+  }
+  if (warn_below !== undefined && shown < warn_below) {
+    return "low";
+  }
+  return undefined;
+}
+
 export function computeView(config: RoomTemperatureCardConfig, hass: Hass | undefined): CardView {
   const entity = hass?.states[config.entity];
   const title = config.name ?? entity?.attributes.friendly_name ?? config.entity;
@@ -89,5 +118,15 @@ export function computeView(config: RoomTemperatureCardConfig, hass: Hass | unde
   const measurement = measurementLabel(entity.attributes.device_class);
   const prefix = measurement ? `${measurement} ` : "";
 
-  return { title, kind: "value", value, unit, accessibleLabel: `${title}, ${prefix}${text}` };
+  const warning = computeWarning(number, config);
+  const suffix = warning ? `, ${WARNING_TEXT[warning]}` : "";
+
+  return {
+    title,
+    kind: "value",
+    value,
+    unit,
+    ...(warning && { warning }),
+    accessibleLabel: `${title}, ${prefix}${text}${suffix}`,
+  };
 }

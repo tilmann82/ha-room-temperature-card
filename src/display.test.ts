@@ -445,3 +445,157 @@ describe("computeView humidity (Karten-Spec AC-39 to AC-45, AC-48)", () => {
     expect(view).toMatchObject({ kind: "value", value: "1.013,3", unit: "hPa" });
   });
 });
+
+describe("computeView warning (v1.2.0)", () => {
+  const warnView = (
+    state: string,
+    limits: Partial<RoomTemperatureCardConfig>,
+    attributes: HassEntity["attributes"] = {
+      friendly_name: "Wohnzimmer",
+      unit_of_measurement: "°C",
+    },
+  ) => computeView(makeConfig(limits), makeHass({ state, attributes }));
+
+  const humidity: HassEntity["attributes"] = {
+    friendly_name: "Wohnzimmer",
+    device_class: "humidity",
+    unit_of_measurement: "%",
+  };
+
+  it("AC-54: has no warning without limits for an extreme value", () => {
+    expect(warnView("999", {}).warning).toBeUndefined();
+  });
+
+  it("AC-54: keeps the v1.1.0 accessible label without limits", () => {
+    expect(warnView("72", {}, humidity).accessibleLabel).toBe(
+      "Wohnzimmer, Luftfeuchtigkeit 72,0 %",
+    );
+  });
+
+  it("AC-59: warns high when the value is above warn_above", () => {
+    const view = warnView("72", { warn_above: 60 }, humidity);
+
+    expect(view).toMatchObject({ kind: "value", value: "72,0", unit: "%", warning: "high" });
+  });
+
+  it("AC-60: warns low when the value is below warn_below", () => {
+    const view = warnView("16.5", { warn_below: 18 });
+
+    expect(view).toMatchObject({ kind: "value", value: "16,5", unit: "°C", warning: "low" });
+  });
+
+  it.each([
+    ["60", { warn_above: 60 }, "60,0"],
+    ["60.04", { warn_above: 60 }, "60,0"],
+    ["18", { warn_below: 18 }, "18,0"],
+    ["17.96", { warn_below: 18 }, "18,0"],
+    ["-17.95", { warn_below: -18 }, "-18,0"],
+    ["-0.04", { warn_below: 0 }, "-0,0"],
+  ])(
+    "AC-61: shows no warning for state %s with %j (displayed %s equals limit)",
+    (state, limits, displayed) => {
+      const view = warnView(state, limits);
+
+      expect({ value: view.value, warning: view.warning }).toEqual({
+        value: displayed,
+        warning: undefined,
+      });
+    },
+  );
+
+  it("AC-61: warns high for 60.05 displayed as 60,1 with warn_above 60", () => {
+    const view = warnView("60.05", { warn_above: 60 });
+
+    expect(view).toMatchObject({ value: "60,1", warning: "high" });
+  });
+
+  it("AC-61: warns high for 60.06 displayed as 60,1 with warn_above 60", () => {
+    const view = warnView("60.06", { warn_above: 60 });
+
+    expect(view).toMatchObject({ value: "60,1", warning: "high" });
+  });
+
+  it("AC-61: warns low for 17.94 displayed as 17,9 with warn_below 18", () => {
+    const view = warnView("17.94", { warn_below: 18 });
+
+    expect(view).toMatchObject({ value: "17,9", warning: "low" });
+  });
+
+  it("AC-61: warns low for -17.95 displayed as -18,0 (rounded away from zero) with warn_below -17.9", () => {
+    const view = warnView("-17.95", { warn_below: -17.9 });
+
+    expect(view).toMatchObject({ value: "-18,0", warning: "low" });
+  });
+
+  it.each(["18", "21.5", "24"])("AC-62: has no warning for %s between the limits", (state) => {
+    expect(warnView(state, { warn_below: 18, warn_above: 24 }).warning).toBeUndefined();
+  });
+
+  it("AC-62: keeps the plain accessible label between the limits", () => {
+    const view = warnView("21.5", { warn_below: 18, warn_above: 24 });
+
+    expect(view.accessibleLabel).toBe("Wohnzimmer, 21,5 °C");
+  });
+
+  it.each(["unavailable", "unknown", "abc"])("AC-63: has no warning for state %s", (state) => {
+    const view = warnView(state, { warn_above: 60, warn_below: 18 });
+
+    expect(view.warning).toBeUndefined();
+  });
+
+  it("AC-63: keeps the unavailable label for an unavailable entity", () => {
+    const view = warnView("unavailable", { warn_above: 60 });
+
+    expect(view.accessibleLabel).toBe("Wohnzimmer, nicht verfügbar");
+  });
+
+  it("AC-63: keeps the invalid label for a non numeric state", () => {
+    const view = warnView("abc", { warn_above: 60 });
+
+    expect(view.accessibleLabel).toBe("Wohnzimmer, ungültiger Wert");
+  });
+
+  it("AC-63: has no warning for a missing entity", () => {
+    const view = computeView(makeConfig({ entity: "sensor.fehlt", warn_above: 60 }), makeHass({}));
+
+    expect(view.warning).toBeUndefined();
+  });
+
+  it("AC-63: has no warning without hass data", () => {
+    expect(computeView(makeConfig({ warn_above: 60 }), undefined).warning).toBeUndefined();
+  });
+
+  it("AC-65: warns for a sensor without device_class", () => {
+    const view = warnView("72", { warn_above: 60 }, { friendly_name: "Wohnzimmer" });
+
+    expect(view.warning).toBe("high");
+  });
+
+  it("AC-65: warns for a pressure sensor", () => {
+    const view = warnView(
+      "1030",
+      { warn_above: 1020 },
+      { friendly_name: "Wohnzimmer", device_class: "pressure", unit_of_measurement: "hPa" },
+    );
+
+    expect(view.warning).toBe("high");
+  });
+
+  it("AC-66: appends hoch to the humidity label", () => {
+    const view = warnView("72", { warn_above: 60 }, humidity);
+
+    expect(view.accessibleLabel).toBe("Wohnzimmer, Luftfeuchtigkeit 72,0 %, hoch");
+  });
+
+  it("AC-66: appends niedrig to the temperature label", () => {
+    const view = warnView("16.5", { warn_below: 18 });
+
+    expect(view.accessibleLabel).toBe("Wohnzimmer, 16,5 °C, niedrig");
+  });
+
+  it("AC-66: appends hoch to the label of a value without unit", () => {
+    const view = warnView("72", { warn_above: 60 }, { friendly_name: "Wohnzimmer" });
+
+    expect(view.accessibleLabel).toBe("Wohnzimmer, 72,0, hoch");
+  });
+});
