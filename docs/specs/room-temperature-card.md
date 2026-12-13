@@ -8,6 +8,7 @@
 - **Datum:** 2026-12-12
 - **Nachtrag:** 2026-12-13, Größe in der Abschnittsansicht (AC-32 bis AC-38)
 - **Nachtrag:** 2026-12-13, Luftfeuchtigkeit für v1.1.0 (AC-39 bis AC-53), Status: freigegeben 2026-12-13
+- **Nachtrag:** 2026-12-13, Ruhige Warnstufen für v1.2.0 (AC-54 bis AC-77), Status: freigegeben 2026-12-13
 
 ## Problem
 
@@ -53,7 +54,10 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
   einzelner Wert pro Karte (siehe Abschnitt „Luftfeuchtigkeit (v1.1.0)"); Temperatur und
   Luftfeuchtigkeit zusammen in einer Karte bleiben ausgeschlossen.
 - Verlauf, Diagramm, Trend-Pfeil, Min/Max.
-- Komfortbewertung bzw. Farbcodierung nach Grenzwerten.
+- Komfortbewertung bzw. voreingestellte Komfortbereiche und mehrstufige Farbcodierung. Seit
+  v1.2.0 gibt es eine optionale, vom Nutzer selbst eingetragene Warnstufe mit genau einer
+  Warnfarbe (siehe Abschnitt „Ruhige Warnstufen (v1.2.0)"); ohne diese Option bleibt die Karte
+  ohne Farbcodierung.
 - Mehrere Räume bzw. Entitäten in einer Karte.
 - Steuerung von Heizung/Klima.
 - Kennzeichnung veralteter Werte (Zeit seit letztem Update).
@@ -77,11 +81,13 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
   | `entity`     | ja      | Temperatur- oder Feuchtesensor                    | –                  |
   | `name`       | nein    | Raumname (überschreibt den Anzeigenamen)          | Anzeigename        |
   | `tap_action` | nein    | Aktion beim Antippen, Format wie bei HA-Karten    | `more-info`        |
+  | `warn_above` | nein    | Seit v1.2.0: Warnung, wenn der angezeigte Wert größer ist (Einheit der Entität) | nicht gesetzt |
+  | `warn_below` | nein    | Seit v1.2.0: Warnung, wenn der angezeigte Wert kleiner ist (Einheit der Entität) | nicht gesetzt |
 
 - **Visueller Editor (seit v1.1.0):** Die Entitätsauswahl bietet Sensoren mit
   `device_class: temperature` und `device_class: humidity` an (AC-50). Die Beispielkonfiguration
   sucht zuerst einen Temperatursensor, dann einen Feuchtesensor, sonst gilt der Platzhalter
-  `sensor.temperatur` (AC-51).
+  `sensor.temperatur` (AC-51). Seit v1.2.0 gibt es zwei Zahlenfelder für die Grenzwerte (AC-74).
 - **Unterstützte Tap-Aktionen:** `more-info`, `navigate`, `url`, `none`.
 - **Offline-Verhalten:** Ohne Verbindung zeigt die Karte den zuletzt von HA gelieferten
   Zustand. Eigenes Caching gibt es nicht.
@@ -311,6 +317,162 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
   Feuchtesensoren mit je einem YAML-Beispiel und nennt den unveränderten Kartentyp
   `custom:room-temperature-card`.
 
+### Ruhige Warnstufen (v1.2.0)
+
+- **Status:** Nachtrag 2026-12-13, freigegeben 2026-12-13. Ziel-Release: Minor v1.2.0.
+- **Herkunft:** One-Pager `docs/ideas/raumklima-karte-erweiterungen.md` (Ideenrunde), danach
+  Interview vom 2026-12-13. Die Entscheidungen dort und unten hat der Mensch bestätigt.
+- **Nummernhinweis:** Wie im Abschnitt „Luftfeuchtigkeit (v1.1.0)“ beziehen sich alle AC-Nummern
+  hier **auf diese Karten-Spec** und werden bei Verwechslungsgefahr mit der E2E-Spec
+  (`docs/specs/room-temperature-card-ha-e2e.md`) als „Karten-AC-n“ zitiert.
+- **Problem:** Manche Abweichungen sollen auf dem Dashboard auffallen, zum Beispiel
+  Luftfeuchtigkeit über 60 % (Hinweis auf Schimmelgefahr) oder eine zu hohe bzw. zu niedrige
+  Raumtemperatur. Heute ist jede Karte gleich gestaltet. Eine Abweichung fällt nur auf, wenn man
+  die Zahl liest. Andere Wege (card-mod, die Messanzeige-Karte mit `severity`) passen nicht zum
+  ruhigen Stil oder brechen leicht bei Theme-Änderungen.
+- **Erfolgsmaß:** Das Dashboard bleibt ruhig und einheitlich. Hervorgehoben wird eine Karte nur,
+  wenn ihr Wert außerhalb der selbst eingetragenen Grenzen liegt. Zielgruppe ist die öffentliche
+  HACS-Community.
+- **Umfang:** zwei optionale Grenzwerte pro Karte (`warn_above`, `warn_below`), genau eine
+  Warnstufe, eine Warnfarbe für beide Richtungen (Themefarbe für Fehler, nur auf der Zahl), dazu
+  ein sichtbares Textwort „hoch“ bzw. „niedrig“ an der Zahl, Bedienungshilfe mit demselben Wort,
+  zwei Zahlenfelder im Editor und ein README-Abschnitt. Die Warnung gilt für jeden Sensor mit
+  Zahlenwert, unabhängig von der `device_class`.
+- **Nicht-Ziele:** voreingestellte Komfortbereiche je Messgröße; eine zweite Stufe
+  (Warnung und kritisch); unterschiedliche Farben je Richtung; eine eigene Farbwahl in der
+  Konfiguration; Färbung von Einheit, Titel, Hintergrund oder Rand; Icon oder Pfeil; Hysterese;
+  Verlauf/Trend; Benachrichtigungen und Automationen; zweiter Wert in einer Karte; Umrechnung von
+  Einheiten; Mehrsprachigkeit (neue Texte nur Deutsch); Aufnahme in die HACS-Standardliste;
+  Änderungen an Layout (2 × 6), `getCardSize()` und Fokusverhalten.
+- **Ersetzt:** nichts. Der bisherige Ausschluss „Farbcodierung nach Grenzwerten“ (Abschnitt
+  „Ausdrücklich nicht enthalten“) und das Nicht-Ziel „Grenzwerte oder Farben“ von v1.1.0 werden
+  nur für diese optionale Warnstufe aufgehoben. Alle Kriterien AC-1 bis AC-53 gelten unverändert.
+- **Begriffe:** *Angezeigter Wert* ist die auf eine Nachkommastelle gerundete Zahl, die die Karte
+  zeigt (AC-4). *Warnzustand hoch* heißt: `warn_above` ist gesetzt und der angezeigte Wert ist echt
+  größer als `warn_above`. *Warnzustand niedrig* heißt: `warn_below` ist gesetzt und der angezeigte
+  Wert ist echt kleiner als `warn_below`.
+
+#### Konfiguration
+
+- **AC-54:** Given eine Konfiguration ohne `warn_above` und ohne `warn_below` (z. B. ein Dashboard
+  aus v1.1.0), When die Karte mit einem beliebigen Wert gerendert wird, Then sind Darstellung,
+  Farben, sichtbare Texte und zugängliche Bezeichnung identisch mit v1.1.0; es erscheint weder
+  Warnfarbe noch das Wort „hoch“ oder „niedrig“.
+- **AC-55:** Given `warn_above` und/oder `warn_below` sind als Zahl gesetzt, auch negativ oder mit
+  Nachkommastellen (z. B. `warn_above: 60`, `warn_below: -5.5`), When die Konfiguration gesetzt
+  wird, Then wird sie ohne Fehlermeldung akzeptiert; jeder der beiden Grenzwerte ist auch allein
+  zulässig.
+- **AC-56:** Given `warn_above` bzw. `warn_below` ist gesetzt, aber keine endliche Zahl
+  (z. B. Text `"hoch"`, ein Wahrheitswert, eine Liste, `.inf` bzw. `.nan` in YAML), When die
+  Konfiguration gesetzt wird, Then erscheint eine verständliche deutsche Fehlermeldung, die den
+  betroffenen Schlüssel nennt und sagt, dass eine Zahl erwartet wird.
+- **AC-57:** Given `warn_below` und `warn_above` sind beide gesetzt und `warn_below` ist größer
+  oder gleich `warn_above` (z. B. `warn_below: 60`, `warn_above: 60` bzw. `warn_below: 25`,
+  `warn_above: 20`), When die Konfiguration gesetzt wird, Then erscheint eine verständliche
+  deutsche Fehlermeldung, die beide Schlüssel nennt und sagt, dass `warn_below` kleiner als
+  `warn_above` sein muss.
+- **AC-58:** Given `warn_above` bzw. `warn_below` fehlt, ist leer (`""`) oder `null` (z. B. nach
+  dem Leeren des Editor-Felds), When die Konfiguration gesetzt wird, Then gilt der Grenzwert als
+  nicht gesetzt, und es erscheint keine Fehlermeldung.
+
+#### Anzeige
+
+- **AC-59:** Given `warn_above: 60` und ein Feuchtesensor mit Zustand `72`, Einheit `%` und Titel
+  „Wohnzimmer“, When die Karte gerendert wird, Then zeigt sie den Wert „72,0“ mit Einheit „%“, die
+  Zahl erscheint in der Warnfarbe, und an der Zahl steht sichtbar das Wort „hoch“.
+- **AC-60:** Given `warn_below: 18` und ein Temperatursensor mit Zustand `16.5` und Einheit `°C`,
+  When die Karte gerendert wird, Then erscheint die Zahl „16,5“ in der Warnfarbe, und an der Zahl
+  steht sichtbar das Wort „niedrig“.
+- **AC-61:** Given `warn_above: 60` bzw. `warn_below: 18`, When der Zustand `60` bzw. `60.04`
+  (angezeigt „60,0“) bzw. `18` bzw. `17.96` (angezeigt „18,0“) ist, Then gibt es keinen
+  Warnzustand; When der Zustand `60.06` (angezeigt „60,1“) bzw. `17.94` (angezeigt „17,9“) ist,
+  Then gibt es den Warnzustand hoch bzw. niedrig. Maßgeblich ist der angezeigte Wert, nicht der
+  Rohwert.
+- **AC-62:** Given `warn_below: 18` und `warn_above: 24` und ein angezeigter Wert zwischen den
+  Grenzen einschließlich der Grenzen selbst (z. B. „18,0“, „21,5“, „24,0“), When die Karte
+  gerendert wird, Then sehen Darstellung und zugängliche Bezeichnung aus wie in AC-54.
+- **AC-63:** Given ein Grenzwert ist gesetzt und die Entität ist `unavailable`, `unknown`, fehlt
+  in HA, hat einen nicht numerischen Zustand, oder es liegen noch keine HA-Daten vor, When die
+  Karte gerendert wird, Then gibt es keinen Warnzustand, und die Darstellung entspricht genau
+  AC-9 bis AC-14 (keine Warnfarbe, kein „hoch“ oder „niedrig“).
+- **AC-64:** Given eine gerenderte Karte mit `warn_above: 60` und einem angezeigten Wert „55,0“,
+  When sich der Zustand in HA auf `65` und danach wieder auf `55` ändert, Then wechselt die Karte
+  ohne Neuladen der Seite in den Warnzustand hoch und wieder zurück in die normale Darstellung.
+- **AC-65:** Given ein Sensor ohne `device_class` oder mit einer anderen `device_class`
+  (z. B. `pressure`) bzw. ohne Einheit, When der angezeigte Wert außerhalb eines gesetzten
+  Grenzwerts liegt, Then wird genauso gewarnt wie in AC-59 bzw. AC-60; ohne Einheit steht das
+  Wort direkt an der Zahl.
+
+#### Bedienungshilfe
+
+- **AC-66:** Given eine Tap-Aktion ungleich `none` und der Warnzustand hoch bei einem
+  Feuchtesensor (Titel „Wohnzimmer“, angezeigt „72,0 %“), When die zugängliche Bezeichnung
+  ermittelt wird, Then lautet sie „Wohnzimmer, Luftfeuchtigkeit 72,0 %, hoch“; bei einem
+  Temperatursensor im Warnzustand niedrig (angezeigt „16,5 °C“) lautet sie „Wohnzimmer,
+  16,5 °C, niedrig“; ohne Einheit „Wohnzimmer, 72,0, hoch“.
+- **AC-67:** Given `tap_action: { action: none }` und ein Warnzustand, When der zugängliche Text
+  der Karte ermittelt wird (die Karte hat dann keine eigene zugängliche Bezeichnung, AC-23), Then
+  enthält er das Wort „hoch“ bzw. „niedrig“. Die Warnung ist damit nicht nur über die Farbe
+  erkennbar (WCAG 1.4.1).
+- **AC-68:** Given die Karte wechselt zur Laufzeit in den Warnzustand oder heraus (AC-64), When
+  ein Screenreader aktiv ist, Then wird der Wechsel nicht ungefragt als Status oder Live-Meldung
+  angesagt. Die Statusansage bleibt auf „nicht verfügbar“ und „ungültiger Wert“ beschränkt
+  (AC-13).
+
+#### Darstellung
+
+- **AC-69:** Given ein Warnzustand, When die Karte gerendert wird, Then wird nur die Zahl in der
+  Themefarbe für Fehler (`--error-color`) dargestellt. Einheit, Titel, Kartenhintergrund und Rand
+  bleiben wie in AC-54. Das Wort „hoch“ bzw. „niedrig“ hat Größe und Farbe der Einheit
+  (sekundäre Textfarbe), und es wird kein fester Farbwert verwendet.
+- **AC-70:** Given das HA-Standardtheme hell und dunkel, When die Karte im Warnzustand gerendert
+  wird, Then erreicht die Zahl in der Warnfarbe gegenüber dem Kartenhintergrund mindestens 3:1
+  (WCAG 2.1 AA für große Schrift), und das Wort „hoch“ bzw. „niedrig“ erreicht mindestens 4,5:1.
+  Für eigene Themes sichert die Karte keinen Kontrast zu (README-Hinweis, AC-77).
+- **AC-71:** Given ein Elternelement in Mindestgröße (120 px × 150 px) und ein Warnzustand mit
+  langem Wert (z. B. „-23,5 °C niedrig“ bzw. „100,0 % hoch“), When die Karte gerendert wird, Then
+  sind Titel, Wert, Einheit und Wort vollständig sichtbar, ohne Überlauf und ohne Abschneiden. Bei
+  Breiten von 150 px bis 600 px gilt AC-31 einschließlich des Worts.
+- **AC-72:** Given dieselbe Karte im Warnzustand und ohne Warnzustand, When sie in einem
+  Elternelement mit fester Höhe (Abschnittsansicht, z. B. 120 px und 200 px) gerendert wird, Then
+  ist ihre Höhe in beiden Fällen unverändert gleich der Höhe des Elternelements (Toleranz ±1 px),
+  und AC-33 bis AC-38 gelten weiter. When sie in einem Elternelement ohne festgelegte Höhe
+  (Masonry) gerendert wird und das Wort „hoch“ bzw. „niedrig“ neben die Zahl passt, Then ist die
+  Höhe gleich der Höhe ohne Warnzustand (Toleranz ±1 px); bricht das Wort bei schmaler Breite
+  (Grenze etwa 185 px, wird in Inkrement 4 gemessen) in eine zweite Zeile um, Then darf die Karte
+  höher werden, wobei nichts überläuft und nichts abgeschnitten wird. In allen Fällen bleiben
+  `getGridOptions()`, `getCardSize()`, die vertikale Zentrierung (AC-34) und der Fokusindikator
+  (AC-24, AC-36) unverändert.
+- **AC-73:** Given `prefers-reduced-motion: reduce`, When die Karte in den Warnzustand oder heraus
+  wechselt, Then geschieht das ohne Animation. Ohne diese Einstellung dauert ein Übergang
+  höchstens 200 ms.
+
+#### Editor
+
+- **AC-74:** Given der visuelle Editor ist geöffnet, When der Nutzer die Karte bearbeitet, Then
+  gibt es zusätzlich zu Entität, Name und Tap-Aktion je ein Zahlenfeld für `warn_above` und
+  `warn_below` mit deutscher Bezeichnung. Die Felder sind unabhängig von der gewählten Entität
+  immer sichtbar und nehmen negative Zahlen und Nachkommastellen an.
+- **AC-75:** Given im Editor ist ein Grenzwert eingetragen und der Wert liegt außerhalb, When der
+  Nutzer das Feld leert, Then verschwindet die Warnung in der Vorschau, und es erscheint keine
+  Fehlermeldung (AC-58, AC-29). When er einen Grenzwert einträgt, der zum Warnzustand führt, Then
+  zeigt die Vorschau die Warnung.
+
+#### Kompatibilität und Veröffentlichung
+
+- **AC-76:** Given ein bestehendes Dashboard aus v1.1.0 mit `type: custom:room-temperature-card`,
+  When auf v1.2.0 aktualisiert wird, Then wird die Karte ohne Konfigurationsänderung identisch
+  dargestellt, und die bestehenden Tests zu AC-1 bis AC-53 sind ohne Anpassung grün. Einzige
+  Ausnahme: Der Test „AC-27 … exactly entity, name, tap_action“ in `src/editor.test.ts` wird
+  angepasst, weil AC-74 die Editor-Felder `warn_above` und `warn_below` hinzufügt; danach prüft
+  er genau die fünf Felder `entity`, `name`, `tap_action`, `warn_above` und `warn_below`. Die
+  Anpassung ist begründet und keine Abschwächung. Die Paketversion ist `1.2.0`.
+- **AC-77:** Given das Release v1.2.0, When die README geprüft wird, Then beschreibt sie
+  `warn_above` und `warn_below` (optional, einzeln setzbar, Einheit der Entität ohne Umrechnung
+  mit Hinweis auf °F, Vergleich mit dem angezeigten, gerundeten Wert, Grenzwert selbst warnt
+  nicht, `warn_below` kleiner als `warn_above`), enthält ein YAML-Beispiel mit einem Feuchtesensor
+  und `warn_above: 60` und sagt, dass der Kontrast nur für die HA-Standardthemes zugesichert ist.
+
 ## Randfälle & Fehlerverhalten
 
 - Entität fehlt, `unavailable` oder `unknown` → „nicht verfügbar" (AC-9 bis AC-11).
@@ -327,6 +489,11 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
   sichtbar (AC-35). Elternelement ohne feste Höhe → Höhe inhaltsbestimmt (AC-38).
 - Feuchtesensor: Zustände, fehlende Einheit und Live-Update wie bei Temperatur (AC-41 bis AC-43).
   Sensor anderer Messgröße per YAML → neutral wie bisher (AC-45, AC-48).
+- Warnstufen (v1.2.0): Wert genau auf der Grenze bzw. nach Rundung auf der Grenze → keine Warnung
+  (AC-61). Nicht verfügbar, ungültig, fehlend oder ohne HA-Daten → keine Warnung (AC-63). Grenzwert
+  kein Zahlenwert → Fehlermeldung (AC-56). `warn_below` ≥ `warn_above` → Fehlermeldung (AC-57).
+  Leeres Feld → nicht gesetzt (AC-58). Wert pendelt um die Grenze → die Darstellung wechselt
+  jedes Mal, ohne Hysterese (Nicht-Ziel). Einheit in °F → Grenzwerte gelten in °F (AC-77).
 
 ## Nicht-funktionale Anforderungen
 
@@ -336,7 +503,8 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
   Stack festgelegten hinaus.
 - **Datenschutz:** keine Netzwerkzugriffe außer über HA, keine Speicherung, kein Tracking.
 - **Barrierefreiheit:** Tastaturbedienung, zugängliche Bezeichnung, Statusansage,
-  Kontrast AA, Touch-Ziel ≥ 44 px, `prefers-reduced-motion` wird respektiert.
+  Kontrast AA, Touch-Ziel ≥ 44 px, `prefers-reduced-motion` wird respektiert. Seit v1.2.0: Die
+  Warnung ist nie nur an der Farbe erkennbar (WCAG 1.4.1, AC-66, AC-67).
 - **Wartbarkeit:** Die Lücken der Kartenvorlage (fehlender visueller Editor, `unknown`
   wird nicht wie `unavailable` behandelt) werden in dieser Karte geschlossen. Laut ADR 0003,
   Entscheidung 2A, werden sie nur hier geschlossen. Der Backport nach `templates/ha-card` ist eine
@@ -355,6 +523,12 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
   Rasterhöhe, der Inhalt steht vertikal zentriert (AC-32 bis AC-35).
 - Luftfeuchtigkeit (v1.1.0): gleiche Darstellung wie Temperatur (Titel, große Zahl, Einheit „%“
   klein und sekundär), kein Icon, keine Farbcodierung.
+- Warnstufen (v1.2.0): Ruhe ist die Regel, Farbe die Ausnahme. Gefärbt wird nur die Zahl im
+  Warnzustand, und zwar in der Themefarbe für Fehler. Das Wort „hoch“ bzw. „niedrig“ steht klein
+  und sekundär wie die Einheit an der Zahl. Kein Icon, kein Pfeil, keine Flächen- oder Randfarbe.
+  In der Abschnittsansicht mit fester Höhe bleibt die Höhe unverändert (AC-33 bis AC-38); bei
+  automatischer Höhe wird die Karte nur dann höher, wenn das Wort bei schmaler Breite (unter etwa
+  185 px) in eine zweite Zeile umbricht (AC-72). Ein Übergang ist höchstens kurz (AC-69 bis AC-73).
 
 ## Offene Punkte / Annahmen
 
@@ -403,3 +577,28 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
   nicht nötig. In der echten HA-Instanz ist das zu prüfen, es ist aber nicht Teil der ACs.
 - **Abgrenzung (vom Menschen bestätigt (2026-12-13)):** Ob die E2E-Spec um Feuchte-Prüfungen gegen
   die HA-Dev-Instanz erweitert wird, ist eine eigene Entscheidung und nicht Teil dieses Nachtrags.
+- **Entschieden (Warnstufen, v1.2.0, vom Menschen bestätigt (2026-12-13)):** eine Stufe, beide
+  Richtungen; eine Farbe (`--error-color`) nur auf der Zahl; sichtbares Wort „hoch“/„niedrig“ in
+  Größe und Farbe der Einheit; Vergleich echt größer/kleiner mit dem angezeigten, gerundeten Wert;
+  gilt für alle Sensoren mit Zahlenwert; Editor-Felder immer sichtbar; keine Warnung bei nicht
+  verfügbar, ungültig, fehlend oder ohne HA-Daten; Grenzwerte einzeln setzbar, negativ und mit
+  Nachkommastellen erlaubt, leeres Feld gilt als nicht gesetzt; `warn_below` muss echt kleiner als
+  `warn_above` sein; Einheit der Entität ohne Umrechnung; Live-Wechsel ohne Hysterese; Kontrast nur
+  für HA-Standardthemes zugesichert; neue Texte nur Deutsch; Minor-Release v1.2.0.
+- **Annahme (v1.2.0, vom Menschen bestätigt (2026-12-13)):** Ein Grenzwert als Text in
+  Anführungszeichen (z. B. `warn_above: "60"`) wird als „keine Zahl“ abgelehnt (AC-56) und nicht
+  umgewandelt. `null` gilt wie ein leeres Feld als nicht gesetzt (AC-58).
+- **Annahme (v1.2.0, vom Menschen bestätigt (2026-12-13)):** Die Editor-Bezeichnungen lauten
+  „Warnung oberhalb“ (`warn_above`) und „Warnung unterhalb“ (`warn_below`). Dieser Wortlaut ist
+  freigegeben.
+- **Annahme (v1.2.0, vom Menschen bestätigt (2026-12-13)):** Ein Wechsel in den Warnzustand oder
+  heraus wird nicht als Live-Meldung angesagt (AC-68), damit der Screenreader bei pendelnden
+  Werten nicht ständig unterbricht.
+- **Annahme (v1.2.0, vom Menschen bestätigt (2026-12-13)):** Wo genau das Wort steht (hinter der
+  Einheit in derselben Zeile oder darunter), legen architect und ui-designer im Rahmen von AC-69
+  bis AC-72 fest.
+- **Offene Prüfung (v1.2.0, vom architect nachzumessen):** Die Grenzen 3:1 für die Zahl und 4,5:1
+  für das Wort (AC-70) setzen voraus, dass die Zahl in jeder zulässigen Kartengröße als große
+  Schrift nach WCAG gilt (heute mindestens 1,75 rem bei Schriftstärke 600). Der architect misst den
+  tatsächlichen Kontrast von `--error-color` in beiden Standardthemes und hält das Ergebnis im
+  ADR bzw. Test fest. Fällt die Messung durch, kommt die Farbentscheidung zurück zum Menschen.

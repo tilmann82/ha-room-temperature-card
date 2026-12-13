@@ -291,3 +291,120 @@ describe("findSensorByDeviceClass", () => {
     expect(findSensorByDeviceClass(undefined, "humidity")).toBeUndefined();
   });
 });
+
+describe("validateConfig: warning thresholds (Karten-Spec AC-54 to AC-58)", () => {
+  const base = { type: CARD_TYPE, entity: "sensor.bad" };
+
+  it("Karten-Spec AC-54: keeps a v1.1.0 configuration valid without thresholds", () => {
+    const result = validateConfig(base);
+
+    expect(result).toMatchObject({ entity: "sensor.bad", tap_action: { action: "more-info" } });
+  });
+
+  it("Karten-Spec AC-54: adds no threshold keys when none are configured", () => {
+    const result = validateConfig(base);
+
+    expect(result).not.toHaveProperty("warn_above");
+    expect(result).not.toHaveProperty("warn_below");
+  });
+
+  it.each([60, -5.5, 0, 21.5])("Karten-Spec AC-55: passes warn_above %s through", (value) => {
+    expect(validateConfig({ ...base, warn_above: value })).toMatchObject({ warn_above: value });
+  });
+
+  it.each([18, -5.5, 0, 0.25])("Karten-Spec AC-55: passes warn_below %s through", (value) => {
+    expect(validateConfig({ ...base, warn_below: value })).toMatchObject({ warn_below: value });
+  });
+
+  it("Karten-Spec AC-55: accepts warn_above alone without warn_below", () => {
+    const result = validateConfig({ ...base, warn_above: 60 });
+
+    expect(result).not.toHaveProperty("warn_below");
+  });
+
+  it("Karten-Spec AC-55: accepts warn_below alone without warn_above", () => {
+    const result = validateConfig({ ...base, warn_below: -5.5 });
+
+    expect(result).not.toHaveProperty("warn_above");
+  });
+
+  it("Karten-Spec AC-55: accepts both thresholds when below is smaller than above", () => {
+    const result = validateConfig({ ...base, warn_below: -10.5, warn_above: -2 });
+
+    expect(result).toMatchObject({ warn_below: -10.5, warn_above: -2 });
+  });
+
+  const invalidValues: [string, unknown][] = [
+    ["numeric string", "60"],
+    ["text", "hoch"],
+    ["boolean", true],
+    ["object", { value: 60 }],
+    ["list", [60]],
+    ["NaN", Number.NaN],
+    ["Infinity", Number.POSITIVE_INFINITY],
+    ["whitespace-only string", "   "],
+  ];
+
+  it.each(invalidValues)(
+    "Karten-Spec AC-56: rejects warn_above as %s naming the key",
+    (_, value) => {
+      const message = messageOf({ ...base, warn_above: value });
+
+      expect(message).toContain("'warn_above'");
+      expect(message).toContain("Zahl");
+    },
+  );
+
+  it.each(invalidValues)(
+    "Karten-Spec AC-56: rejects warn_below as %s naming the key",
+    (_, value) => {
+      const message = messageOf({ ...base, warn_below: value });
+
+      expect(message).toContain("'warn_below'");
+      expect(message).toContain("Zahl");
+    },
+  );
+
+  it("Karten-Spec AC-56: uses the documented message for warn_above", () => {
+    expect(messageOf({ ...base, warn_above: "60" })).toBe(
+      "'warn_above' muss eine Zahl sein, z. B. warn_above: 60",
+    );
+  });
+
+  it("Karten-Spec AC-56: uses the documented message for warn_below", () => {
+    expect(messageOf({ ...base, warn_below: "x" })).toBe(
+      "'warn_below' muss eine Zahl sein, z. B. warn_below: 18",
+    );
+  });
+
+  it.each([
+    [60, 60],
+    [25, 20],
+  ])("Karten-Spec AC-57: rejects warn_below %s with warn_above %s", (below, above) => {
+    const message = messageOf({ ...base, warn_below: below, warn_above: above });
+
+    expect(message).toBe("'warn_below' muss kleiner als 'warn_above' sein");
+  });
+
+  it("Karten-Spec AC-57: accepts warn_below just under warn_above", () => {
+    expect(messageOf({ ...base, warn_below: 59.9, warn_above: 60 })).toBe("");
+  });
+
+  it.each([
+    ["warn_above", ""],
+    ["warn_above", null],
+    ["warn_above", undefined],
+    ["warn_below", ""],
+    ["warn_below", null],
+    ["warn_below", undefined],
+  ])("Karten-Spec AC-58: treats %s = %j as not set without error", (key, value) => {
+    const config = { ...base, [key]: value };
+
+    expect(messageOf(config)).toBe("");
+    expect(validateConfig(config)).not.toHaveProperty(key);
+  });
+
+  it("Karten-Spec AC-58: ignores an empty warn_below when comparing with warn_above", () => {
+    expect(messageOf({ ...base, warn_below: "", warn_above: 20 })).toBe("");
+  });
+});

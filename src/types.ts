@@ -34,6 +34,8 @@ export interface RoomTemperatureCardConfig {
   entity: string;
   name?: string;
   tap_action?: TapAction;
+  warn_above?: number;
+  warn_below?: number;
 }
 
 declare global {
