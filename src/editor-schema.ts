@@ -27,12 +27,16 @@ const SCHEMA: EditorField[] = [
       },
     },
   },
+  { name: "warn_above", selector: { number: { mode: "box", step: "any" } } },
+  { name: "warn_below", selector: { number: { mode: "box", step: "any" } } },
 ];
 
 const LABELS: Record<string, string> = {
   entity: "Entität",
   name: "Name",
   tap_action: "Tap-Aktion",
+  warn_above: "Warnen über",
+  warn_below: "Warnen unter",
 };
 
 export function getConfigForm(): ConfigForm {

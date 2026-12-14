@@ -7,7 +7,7 @@ ist per Tastatur bedienbar und lässt sich im visuellen Editor oder per YAML kon
 
 ![Raumklima-Karte mit Raumname und Temperaturwert im hellen Theme](https://raw.githubusercontent.com/tilmann82/ha-room-temperature-card/main/docs/images/room-temperature-card.png)
 
-> **Status:** Release v1.1.0 ist veröffentlicht. Die Installation per HACS ist als
+> **Status:** Release v1.2.0 ist veröffentlicht. Die Installation per HACS ist als
 > benutzerdefiniertes Repository möglich (siehe unten).
 
 ## Installation
@@ -64,6 +64,8 @@ Der Kartentyp `custom:room-temperature-card` bleibt unverändert, bestehende Kon
 | `entity` | ja | Temperatur- oder Feuchtesensor (Domäne `sensor.`, `device_class` `temperature` bzw. `humidity`) |
 | `name` | nein | Raumname; ohne Angabe wird der Anzeigename der Entität verwendet |
 | `tap_action` | nein | Aktion beim Antippen, Standard `more-info` |
+| `warn_above` | nein | Warnung, wenn der Wert größer als diese Zahl ist (in der Einheit der Entität, z. B. °F) |
+| `warn_below` | nein | Warnung, wenn der Wert kleiner als diese Zahl ist (in der Einheit der Entität, z. B. °F) |
 
 Für `tap_action.action` sind erlaubt: `more-info`, `navigate` (mit `navigation_path`), `url` (mit `url_path`) und `none`.
 Ist die Entität nicht verfügbar oder ungültig, zeigt die Karte einen verständlichen Hinweis. Fehler in der
@@ -71,6 +73,27 @@ Konfiguration werden mit einer deutschen Meldung erklärt.
 
 **Größe in der Abschnittsansicht:** Standardmäßig belegt die Karte 2 Zeilen × 6 Spalten (halbe Breite),
 die Mindestgröße beträgt 2 × 3. Die Größe lässt sich im Layout-Reiter der Karte ändern.
+
+### Warnstufen
+
+Mit `warn_above` und `warn_below` markiert die Karte Werte außerhalb deines Bereichs. Die Schwellen werden
+nicht umgerechnet: Sie gelten in der Einheit der Entität (bei einem Sensor in °F also in °F).
+
+- Verglichen wird der auf eine Nachkommastelle gerundete, angezeigte Wert.
+- Genau auf der Grenze gibt es keine Warnung.
+- Jede Schwelle (`warn_above`, `warn_below`) ist auch allein nutzbar.
+- Sind beide gesetzt, muss `warn_below` kleiner als `warn_above` sein, sonst erscheint eine Fehlermeldung.
+- Eine Warnung zeigt das Wort „hoch“ bzw. „niedrig“ und färbt die Zahl; die Farbe allein trägt die Information nicht.
+- Kontrast: Die Lesbarkeit der Warnfarbe ist nur für die Standardthemes von Home Assistant zugesichert.
+
+```yaml
+type: custom:room-temperature-card
+entity: sensor.keller_luftfeuchtigkeit
+name: Keller
+warn_above: 60
+```
+
+Beide Schwellen lassen sich kombinieren, z. B. `warn_below: 16` und `warn_above: 26` für eine Temperatur.
 
 ## Entwicklung
 

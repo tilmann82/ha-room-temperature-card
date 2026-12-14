@@ -8,7 +8,7 @@
 - **Datum:** 2026-12-12
 - **Nachtrag:** 2026-12-13, Größe in der Abschnittsansicht (AC-32 bis AC-38)
 - **Nachtrag:** 2026-12-13, Luftfeuchtigkeit für v1.1.0 (AC-39 bis AC-53), Status: freigegeben 2026-12-13
-- **Nachtrag:** 2026-12-13, Ruhige Warnstufen für v1.2.0 (AC-54 bis AC-77), Status: freigegeben 2026-12-13
+- **Nachtrag:** 2026-12-13, Ruhige Warnstufen für v1.2.0 (AC-54 bis AC-77), Status: freigegeben 2026-12-13; Korrektur 2026-12-14: AC-76 nennt die Ausnahme für den Feldlisten-Test zu AC-27 ausdrücklich (folgt aus AC-74, ADR 0007); Korrektur 2026-12-14: AC-76 nennt als zweite Ausnahme die AC-53-Versionstests in `scripts/docs.test.mjs` (1.1.0 wird 1.2.0)
 
 ## Problem
 
@@ -462,11 +462,17 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
 
 - **AC-76:** Given ein bestehendes Dashboard aus v1.1.0 mit `type: custom:room-temperature-card`,
   When auf v1.2.0 aktualisiert wird, Then wird die Karte ohne Konfigurationsänderung identisch
-  dargestellt, und die bestehenden Tests zu AC-1 bis AC-53 sind ohne Anpassung grün. Einzige
-  Ausnahme: Der Test „AC-27 … exactly entity, name, tap_action“ in `src/editor.test.ts` wird
-  angepasst, weil AC-74 die Editor-Felder `warn_above` und `warn_below` hinzufügt; danach prüft
-  er genau die fünf Felder `entity`, `name`, `tap_action`, `warn_above` und `warn_below`. Die
-  Anpassung ist begründet und keine Abschwächung. Die Paketversion ist `1.2.0`.
+  dargestellt, und die bestehenden Tests zu AC-1 bis AC-53 sind ohne Anpassung grün, mit genau
+  zwei begründeten Ausnahmen. Erste Ausnahme: Der Test „AC-27: offers exactly the fields entity, name and tap_action in this order“
+  in `src/editor.test.ts` prüft die Feldliste exakt und wird durch AC-74 ersetzt, analog zur
+  Ausnahme für AC-28 in ADR 0006 (Begründung: ADR 0007, Abschnitt „Bestehende Tests“). Danach
+  prüft er genau die fünf Felder `entity`, `name`, `tap_action`, `warn_above` und `warn_below` in
+  dieser Reihenfolge. Die Anpassung folgt zwingend aus AC-74 und ist keine Abschwächung. Zweite
+  Ausnahme: Die beiden AC-53-Tests „package.json version is 1.1.0“ und „README status line names
+  release v1.1.0“ in `scripts/docs.test.mjs` prüfen die Version des Vorgängerreleases und werden
+  durch Version `1.2.0` und die README-Statuszeile v1.2.0 ersetzt; die Statuszeilenprüfung bleibt
+  gleich streng (genau ein Release genannt). Die Anpassung folgt zwingend aus dieser AC und ist
+  keine Abschwächung. Die Paketversion ist `1.2.0`.
 - **AC-77:** Given das Release v1.2.0, When die README geprüft wird, Then beschreibt sie
   `warn_above` und `warn_below` (optional, einzeln setzbar, Einheit der Entität ohne Umrechnung
   mit Hinweis auf °F, Vergleich mit dem angezeigten, gerundeten Wert, Grenzwert selbst warnt
@@ -588,8 +594,8 @@ gebaut, fehlt der Nachweis, dass die Pipeline von Anfang bis Ende funktioniert.
 - **Annahme (v1.2.0, vom Menschen bestätigt (2026-12-13)):** Ein Grenzwert als Text in
   Anführungszeichen (z. B. `warn_above: "60"`) wird als „keine Zahl“ abgelehnt (AC-56) und nicht
   umgewandelt. `null` gilt wie ein leeres Feld als nicht gesetzt (AC-58).
-- **Annahme (v1.2.0, vom Menschen bestätigt (2026-12-13)):** Die Editor-Bezeichnungen lauten
-  „Warnung oberhalb“ (`warn_above`) und „Warnung unterhalb“ (`warn_below`). Dieser Wortlaut ist
+- **Entscheidung (v1.2.0, vom Menschen bestätigt (2026-12-14)):** Die Editor-Bezeichnungen lauten
+  „Warnen über“ (`warn_above`) und „Warnen unter“ (`warn_below`). Dieser Wortlaut ist
   freigegeben.
 - **Annahme (v1.2.0, vom Menschen bestätigt (2026-12-13)):** Ein Wechsel in den Warnzustand oder
   heraus wird nicht als Live-Meldung angesagt (AC-68), damit der Screenreader bei pendelnden

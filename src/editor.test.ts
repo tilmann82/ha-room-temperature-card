@@ -74,8 +74,50 @@ describe("room-temperature-card editor form", () => {
     expect(typeof result.computeLabel).toBe("function");
   });
 
-  it("AC-27: offers exactly the fields entity, name and tap_action in this order", () => {
-    expect(form().schema.map((f) => f.name)).toEqual(["entity", "name", "tap_action"]);
+  // Angepasst (v1.2.0): AC-74 ergänzt die Felder warn_above und warn_below; AC-76 nennt diesen Test
+  // als einzige Ausnahme. Die Assertion bleibt exakt (fünf Felder, feste Reihenfolge), keine Abschwächung.
+  it("AC-27: offers exactly the fields entity, name, tap_action, warn_above and warn_below in this order", () => {
+    expect(form().schema.map((f) => f.name)).toEqual([
+      "entity",
+      "name",
+      "tap_action",
+      "warn_above",
+      "warn_below",
+    ]);
+  });
+
+  it.each(["warn_above", "warn_below"])("AC-74: uses a number box selector for %s", (name) => {
+    expect(field(name)?.selector).toEqual({ number: { mode: "box", step: "any" } });
+  });
+
+  it.each(["warn_above", "warn_below"])(
+    "AC-74: allows negative values for %s (no min/max)",
+    (name) => {
+      const found = field(name);
+      if (!found) {
+        throw new Error(`Editor schema has no field "${name}"`);
+      }
+      const number = (found.selector as { number?: Record<string, unknown> }).number;
+      if (!number) {
+        throw new Error(`Field "${name}" has no number selector`);
+      }
+      expect(number).not.toHaveProperty("min");
+      expect(number).not.toHaveProperty("max");
+    },
+  );
+
+  it.each(["warn_above", "warn_below"])("AC-74: does not mark %s as required", (name) => {
+    expect(field(name)).toBeDefined();
+    expect(field(name)?.required).not.toBe(true);
+  });
+
+  // Wortlaut der Labels ("Warnen über" / "Warnen unter") am 2026-12-14 vom Menschen bestätigt.
+  it("AC-74: labels warn_above in German", () => {
+    expect(form().computeLabel({ name: "warn_above" })).toBe("Warnen über");
+  });
+
+  it("AC-74: labels warn_below in German", () => {
+    expect(form().computeLabel({ name: "warn_below" })).toBe("Warnen unter");
   });
 
   it("AC-27: marks the entity field as required", () => {
@@ -211,5 +253,60 @@ describe("room-temperature-card preview reacts to editor changes", () => {
     await card.updateComplete;
 
     expect(text(card, ".title")).toBe("Wohnzimmer");
+  });
+});
+
+describe("room-temperature-card preview with warning thresholds from the editor", () => {
+  const baseConfig = { type: "custom:room-temperature-card", entity: ENTITY_ID };
+  const warningWord = (card: RoomTemperatureCard): string | null =>
+    card.shadowRoot?.querySelector(".warning-word")?.textContent ?? null;
+
+  it("AC-75: shows the warning after the editor enters a threshold the value violates", async () => {
+    const card = await mountCard({});
+
+    card.setConfig({ ...baseConfig, warn_above: 20 });
+    await card.updateComplete;
+
+    expect(warningWord(card)).toBe("hoch");
+  });
+
+  it("AC-75: removes the warning when the editor clears the field with undefined", async () => {
+    const card = await mountCard({ warn_above: 20 });
+    expect(warningWord(card)).toBe("hoch");
+
+    card.setConfig({ ...baseConfig, warn_above: undefined });
+    await card.updateComplete;
+
+    expect(warningWord(card)).toBeNull();
+  });
+
+  it("AC-75: removes the warning when the editor removes the key", async () => {
+    const card = await mountCard({ warn_above: 20 });
+    expect(warningWord(card)).toBe("hoch");
+
+    card.setConfig({ ...baseConfig });
+    await card.updateComplete;
+
+    expect(warningWord(card)).toBeNull();
+  });
+
+  it("AC-75: shows no error when the editor clears the field", async () => {
+    const card = await mountCard({ warn_below: 25 });
+    expect(warningWord(card)).toBe("niedrig");
+
+    expect(() => card.setConfig({ ...baseConfig, warn_below: undefined })).not.toThrow();
+    await card.updateComplete;
+
+    expect(text(card, ".value")).toContain("21");
+  });
+
+  it("AC-75: shows no error when the editor emits an empty string for a cleared field", async () => {
+    const card = await mountCard({ warn_above: 20 });
+    expect(warningWord(card)).toBe("hoch");
+
+    expect(() => card.setConfig({ ...baseConfig, warn_above: "" })).not.toThrow();
+    await card.updateComplete;
+
+    expect(warningWord(card)).toBeNull();
   });
 });

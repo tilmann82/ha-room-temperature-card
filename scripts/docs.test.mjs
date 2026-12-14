@@ -209,16 +209,16 @@ describe("README.md (user documentation, German)", () => {
   describe("Karten-Spec AC-52/AC-53: release v1.1.0 (ADR 0006)", () => {
     const yamlBlocks = () => [...readme().matchAll(/```yaml\n([\s\S]*?)```/g)].map((m) => m[1]);
 
-    it("AC-53: package.json version is 1.1.0", () => {
-      assert.equal(JSON.parse(read("package.json")).version, "1.1.0");
-    });
-
     it("AC-53: README names Raumklima-Karte", () => {
       assert.match(readme(), /Raumklima-Karte/);
     });
 
-    it("AC-53: README status line names release v1.1.0", () => {
-      assert.match(readme(), /> \*\*Status:\*\*[^\n]*v1\.1\.0/);
+    // Release v1.2.0 (AC-76/AC-77): the status line names exactly the current release.
+    it("AC-53: README status line names release v1.2.0", () => {
+      const statusLine = readme().match(/> \*\*Status:\*\*[^\n]*/)?.[0] ?? "";
+
+      assert.match(statusLine, /v1\.2\.0/);
+      assert.doesNotMatch(statusLine, /v1\.1\.0/);
     });
 
     it("AC-53: README mentions humidity sensors (Luftfeuchtigkeit)", () => {
@@ -301,6 +301,84 @@ describe("README.md (user documentation, German)", () => {
 
   it("describes manual installation", () => {
     assert.match(readme(), /von Hand/i);
+  });
+
+  // The version assertion of v1.1.0 (AC-53) is replaced here: AC-76 sets the package version to 1.2.0.
+  describe("Karten-Spec AC-76/AC-77: release v1.2.0 (ADR 0007)", () => {
+    const yamlBlocks = () => [...readme().matchAll(/```yaml\n([\s\S]*?)```/g)].map((m) => m[1]);
+
+    it("AC-76: package.json version is 1.2.0", () => {
+      assert.equal(JSON.parse(read("package.json")).version, "1.2.0");
+    });
+
+    it("AC-77: README names warn_above", () => {
+      assert.match(readme(), /warn_above/);
+    });
+
+    it("AC-77: README names warn_below", () => {
+      assert.match(readme(), /warn_below/);
+    });
+
+    it("AC-77: README has an option table row for warn_above", () => {
+      assert.ok(
+        readme()
+          .split("\n")
+          .some((line) => /^\|\s*`warn_above`\s*\|/.test(line)),
+      );
+    });
+
+    it("AC-77: README has an option table row for warn_below", () => {
+      assert.ok(
+        readme()
+          .split("\n")
+          .some((line) => /^\|\s*`warn_below`\s*\|/.test(line)),
+      );
+    });
+
+    it("AC-77: README warns that thresholds are not converted and mentions °F", () => {
+      assert.match(readme(), /°F/);
+    });
+
+    it("AC-77: README says the comparison uses the rounded displayed value", () => {
+      assert.match(readme(), /gerundet/);
+    });
+
+    it("AC-77: README states that the contrast is only assured for the standard themes", () => {
+      assert.match(readme(), /Kontrast[^\n]*Standardthemes|Standardthemes[^\n]*Kontrast/);
+    });
+
+    it("AC-77: README says in the Warnstufen section that each threshold works on its own", () => {
+      const section =
+        readme()
+          .split(/^### Warnstufen\s*$/m)[1]
+          ?.split(/^#{1,3} /m)[0] ?? "";
+      // "Farbe allein" in the same section must not count: the wording has to relate to the thresholds.
+      assert.match(
+        section,
+        /Schwelle[^.]{0,80}(allein|einzeln)|(allein|einzeln)[^.]{0,80}Schwelle/i,
+      );
+    });
+
+    it("AC-77: README states that warn_below must be smaller than warn_above, else an error is shown", () => {
+      const stated = readme()
+        .split("\n")
+        .some(
+          (line) =>
+            /warn_below/.test(line) &&
+            /warn_above/.test(line) &&
+            /kleiner/i.test(line) &&
+            /Fehlermeldung/i.test(line),
+        );
+      assert.ok(stated);
+    });
+
+    it("AC-77: README has a YAML example with a humidity sensor and warn_above: 60", () => {
+      assert.ok(
+        yamlBlocks().some(
+          (b) => /entity:\s*sensor\.\w*(feucht|humidity)/i.test(b) && /warn_above:\s*60\b/.test(b),
+        ),
+      );
+    });
   });
 
   describe("release process for contributors (H3)", () => {
