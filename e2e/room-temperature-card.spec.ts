@@ -22,7 +22,7 @@ const LONG_NAME =
 // Long enough to exceed the title width even at 600 px (LONG_NAME alone fits there).
 const VERY_LONG_NAME = `${LONG_NAME} sowie Wintergarten, Bibliothek und Musikzimmer im Obergeschoss`;
 
-function hassWith(state: string, friendlyName = "Wohnzimmer") {
+function hassWith(state: string, friendlyName = "Wohnzimmer", unit = "°C") {
   return {
     language: "de",
     locale: { language: "de", number_format: "language" },
@@ -30,7 +30,7 @@ function hassWith(state: string, friendlyName = "Wohnzimmer") {
       [ENTITY]: {
         entity_id: ENTITY,
         state,
-        attributes: { friendly_name: friendlyName, unit_of_measurement: "°C" },
+        attributes: { friendly_name: friendlyName, unit_of_measurement: unit },
       },
     },
   };
@@ -44,10 +44,24 @@ interface MountOptions {
   tapAction?: { action: string };
   vars?: Record<string, string>;
   clip?: boolean;
+  unit?: string;
+  warnAbove?: number;
+  warnBelow?: number;
 }
 
 async function mount(page: Page, options: MountOptions = {}): Promise<void> {
-  const { theme = "light", width = 320, state = "21.5", name, tapAction, vars, clip } = options;
+  const {
+    theme = "light",
+    width = 320,
+    state = "21.5",
+    name,
+    tapAction,
+    vars,
+    clip,
+    unit,
+    warnAbove,
+    warnBelow,
+  } = options;
   await page.evaluate(
     (args) => (window as unknown as { mountCard: (a: unknown) => Promise<void> }).mountCard(args),
     {
@@ -55,10 +69,12 @@ async function mount(page: Page, options: MountOptions = {}): Promise<void> {
       width,
       vars,
       clip,
-      hass: hassWith(state),
+      hass: hassWith(state, "Wohnzimmer", unit),
       config: {
         type: "custom:room-temperature-card",
         entity: ENTITY,
+        ...(warnAbove !== undefined ? { warn_above: warnAbove } : {}),
+        ...(warnBelow !== undefined ? { warn_below: warnBelow } : {}),
         ...(name ? { name } : {}),
         ...(tapAction ? { tap_action: tapAction } : {}),
       },
@@ -522,5 +538,390 @@ test.describe("AC-31: card widths from 150 to 600 px", () => {
     });
 
     expect(visible).toBe(true);
+  });
+});
+
+// --- Warning state (spec AC-69 to AC-73, ADR 0007, increment 4) ---------------------------------
+
+// MEASURED on 2026-12-13 (Chromium via Playwright, macOS system-ui, 1 px steps, automatic height):
+// the warning word stays on the number's line from 166 px ("-23,5 °C niedrig") and from 158 px
+// ("100,0 % hoch") upwards; below that it wraps. The ADR estimates ~185 px for the Linux CI font
+// (DejaVu Sans). Tests therefore expect "no wrap" from 185 px and "wrap" at 150 px, the minimum width.
+// CAVEAT: only measured on macOS (166 px / 158 px); the CI font (DejaVu Sans) was NOT measured. If
+// this test flakes in CI, raise the constant and record the CI measurement in ADR 0007.
+const NO_WRAP_FROM_WIDTH = 185;
+const MIN_WIDTH = 150;
+
+interface WarningCase {
+  label: string;
+  options: MountOptions;
+}
+
+const LONG_WARNING_CASES: WarningCase[] = [
+  { label: "-23,5 °C niedrig", options: { state: "-23.5", unit: "°C", warnBelow: -1 } },
+  { label: "100,0 % hoch", options: { state: "100", unit: "%", warnAbove: 50 } },
+];
+
+const WARNING_KINDS: WarningCase[] = [
+  { label: "hoch", options: { state: "21.5", warnAbove: 1 } },
+  { label: "niedrig", options: { state: "21.5", warnBelow: 30 } },
+];
+
+function withoutWarning(options: MountOptions): MountOptions {
+  return { ...options, warnAbove: undefined, warnBelow: undefined };
+}
+
+async function cardHeight(page: Page): Promise<number> {
+  const box = await page.locator("room-temperature-card ha-card").boundingBox();
+  return box?.height ?? 0;
+}
+
+async function readColors(page: Page) {
+  return page.locator("room-temperature-card").evaluate((host) => {
+    const root = host.shadowRoot;
+    const color = (selector: string) => {
+      const el = root?.querySelector(selector);
+      return el ? getComputedStyle(el).color : null;
+    };
+    const card = root?.querySelector("ha-card");
+    return {
+      value: color(".value"),
+      title: color(".title"),
+      unit: color(".unit"),
+      word: color(".warning-word"),
+      background: card ? getComputedStyle(card).backgroundColor : null,
+      border: card ? getComputedStyle(card).borderTopColor : null,
+    };
+  });
+}
+
+test.describe("AC-69: warning color follows the theme", () => {
+  test("AC-69: colors only the number with a changed --error-color", async ({ page }) => {
+    await mount(page, { warnAbove: 1, vars: { "--error-color": "rgb(10, 120, 30)" } });
+
+    const colors = await readColors(page);
+
+    expect(colors.value).toBe("rgb(10, 120, 30)");
+  });
+
+  test("AC-69: does not color the unit with --error-color", async ({ page }) => {
+    await mount(page, {
+      warnAbove: 1,
+      vars: { "--error-color": "rgb(10, 120, 30)", "--secondary-text-color": "rgb(4, 5, 6)" },
+    });
+
+    expect((await readColors(page)).unit).toBe("rgb(4, 5, 6)");
+  });
+
+  test("AC-69: colors the warning word like the unit, not like the number", async ({ page }) => {
+    await mount(page, {
+      warnAbove: 1,
+      vars: { "--error-color": "rgb(10, 120, 30)", "--secondary-text-color": "rgb(4, 5, 6)" },
+    });
+
+    expect((await readColors(page)).word).toBe("rgb(4, 5, 6)");
+  });
+
+  test("AC-69: gives the warning word the font size of the unit", async ({ page }) => {
+    await mount(page, { warnAbove: 1 });
+
+    const sizes = await page.locator("room-temperature-card").evaluate((host) => {
+      const size = (selector: string) =>
+        getComputedStyle(host.shadowRoot?.querySelector(selector) as Element).fontSize;
+      return { unit: size(".unit"), word: size(".warning-word") };
+    });
+
+    expect(sizes.word).toBe(sizes.unit);
+  });
+
+  for (const theme of THEMES) {
+    test(`AC-69: keeps title, unit, background and border unchanged by the warning in the ${theme} theme`, async ({
+      page,
+    }) => {
+      await mount(page, { theme, state: "21.5" });
+      const plain = await readColors(page);
+      await mount(page, { theme, state: "21.5", warnAbove: 1 });
+      const warned = await readColors(page);
+
+      expect({
+        title: warned.title,
+        unit: warned.unit,
+        background: warned.background,
+        border: warned.border,
+      }).toEqual({
+        title: plain.title,
+        unit: plain.unit,
+        background: plain.background,
+        border: plain.border,
+      });
+      expect(warned.value).not.toBe(plain.value);
+    });
+  }
+});
+
+test.describe("AC-70: contrast of the warning state in the default theme", () => {
+  for (const theme of THEMES) {
+    for (const { label, options } of WARNING_KINDS) {
+      test(`AC-70: passes axe color-contrast with the word "${label}" in the ${theme} theme`, async ({
+        page,
+      }) => {
+        await mount(page, { theme, ...options });
+
+        const results = await new AxeBuilder({ page })
+          .include("room-temperature-card")
+          .withRules(["color-contrast"])
+          .analyze();
+
+        expect(results.violations).toEqual([]);
+        expect(results.passes.flatMap((rule) => rule.nodes).length).toBeGreaterThan(0);
+      });
+
+      test(`AC-70: number reaches 3:1 against the card background with "${label}" in the ${theme} theme`, async ({
+        page,
+      }) => {
+        await mount(page, { theme, ...options });
+
+        const colors = await readColors(page);
+
+        expect(
+          contrastRatio(parseRgb(colors.value ?? ""), parseRgb(colors.background ?? "")),
+        ).toBeGreaterThanOrEqual(3);
+      });
+
+      test(`AC-70: word "${label}" reaches 4.5:1 against the card background in the ${theme} theme`, async ({
+        page,
+      }) => {
+        await mount(page, { theme, ...options });
+
+        const colors = await readColors(page);
+
+        expect(
+          contrastRatio(parseRgb(colors.word ?? ""), parseRgb(colors.background ?? "")),
+        ).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
+});
+
+test.describe("AC-71: long warning values at card widths from 150 to 600 px", () => {
+  for (const width of [150, 200, 320, 600]) {
+    for (const { label, options } of LONG_WARNING_CASES) {
+      test(`AC-71: shows "${label}" completely without overflow at ${width} px`, async ({
+        page,
+      }) => {
+        await mount(page, { ...options, width });
+
+        const layout = await page.locator("room-temperature-card").evaluate((host) => {
+          const root = host.shadowRoot;
+          const card = root?.querySelector("ha-card");
+          const value = root?.querySelector<HTMLElement>(".value");
+          const word = root?.querySelector(".warning-word");
+          if (!card || !value || !word) return null;
+          const c = card.getBoundingClientRect();
+          const w = word.getBoundingClientRect();
+          return {
+            valueOverflows: value.scrollWidth > value.clientWidth,
+            cardOverflows: card.scrollWidth > card.clientWidth,
+            wordInside: w.left >= c.left && w.right <= c.right && w.bottom <= c.bottom,
+            pageOverflows:
+              document.documentElement.scrollWidth > document.documentElement.clientWidth,
+          };
+        });
+
+        expect(layout).toEqual({
+          valueOverflows: false,
+          cardOverflows: false,
+          wordInside: true,
+          pageOverflows: false,
+        });
+      });
+    }
+  }
+});
+
+test.describe("AC-72: height with a warning in automatic height (masonry)", () => {
+  for (const width of [NO_WRAP_FROM_WIDTH, 320, 600]) {
+    for (const { label, options } of [...LONG_WARNING_CASES, ...WARNING_KINDS]) {
+      test(`AC-72: card with "${label}" is as high as without a warning at ${width} px`, async ({
+        page,
+      }) => {
+        await mount(page, { ...options, width });
+        const withWarning = await cardHeight(page);
+        await mount(page, { ...withoutWarning(options), width });
+        const without = await cardHeight(page);
+
+        expect(Math.abs(withWarning - without)).toBeLessThanOrEqual(1);
+      });
+    }
+  }
+
+  for (const { label, options } of LONG_WARNING_CASES) {
+    test(`AC-72: keeps the word "${label}" on the line of the unit from ${NO_WRAP_FROM_WIDTH} px`, async ({
+      page,
+    }) => {
+      await mount(page, { ...options, width: NO_WRAP_FROM_WIDTH });
+
+      const offset = await page.locator("room-temperature-card").evaluate((host) => {
+        const unit = host.shadowRoot?.querySelector(".unit")?.getBoundingClientRect();
+        const word = host.shadowRoot?.querySelector(".warning-word")?.getBoundingClientRect();
+        return unit && word ? Math.abs(word.top - unit.top) : Number.NaN;
+      });
+
+      expect(offset).toBeLessThanOrEqual(1);
+    });
+
+    test(`AC-72: wraps the word "${label}" into a second line at ${MIN_WIDTH} px and nothing overflows`, async ({
+      page,
+    }) => {
+      await mount(page, { ...options, width: MIN_WIDTH });
+      const withWarning = await cardHeight(page);
+      await mount(page, { ...withoutWarning(options), width: MIN_WIDTH });
+      const without = await cardHeight(page);
+      await mount(page, { ...options, width: MIN_WIDTH });
+
+      const layout = await page.locator("room-temperature-card").evaluate((host) => {
+        const root = host.shadowRoot;
+        const card = root?.querySelector("ha-card");
+        const value = root?.querySelector<HTMLElement>(".value");
+        const unit = root?.querySelector(".unit");
+        const word = root?.querySelector(".warning-word");
+        if (!card || !value || !unit || !word) return null;
+        const c = card.getBoundingClientRect();
+        const u = unit.getBoundingClientRect();
+        const w = word.getBoundingClientRect();
+        return {
+          wrapped: w.top > u.top + 2,
+          valueOverflows: value.scrollWidth > value.clientWidth,
+          cardOverflows: card.scrollWidth > card.clientWidth,
+          wordInside: w.left >= c.left && w.right <= c.right && w.bottom <= c.bottom,
+        };
+      });
+
+      expect(layout).toEqual({
+        wrapped: true,
+        valueOverflows: false,
+        cardOverflows: false,
+        wordInside: true,
+      });
+      expect(withWarning).toBeGreaterThan(without + 1);
+    });
+  }
+
+  // v1.2.0 increment 4: the space before the word is rendered at unit size (0.5em), so the
+  // unit-to-word distance is about 2.7-4.2 px (was 9.4-12.3 px). Widths 200 / 290 / 600 px give
+  // value font sizes of 28 / ~34.6 / 44 px (clamp(1.75rem, 12cqi, 2.75rem)).
+  const MAX_UNIT_WORD_GAP = 6;
+  for (const width of [200, 290, 600]) {
+    for (const { label, options } of LONG_WARNING_CASES) {
+      test(`AC-72: keeps the gap between unit and word "${label}" at most ${MAX_UNIT_WORD_GAP} px at ${width} px`, async ({
+        page,
+      }) => {
+        await mount(page, { ...options, width });
+
+        const gap = await page.locator("room-temperature-card").evaluate((host) => {
+          const unit = host.shadowRoot?.querySelector(".unit")?.getBoundingClientRect();
+          const word = host.shadowRoot?.querySelector(".warning-word")?.getBoundingClientRect();
+          return unit && word ? word.left - unit.right : Number.NaN;
+        });
+
+        expect(gap).toBeGreaterThanOrEqual(0);
+        expect(gap).toBeLessThanOrEqual(MAX_UNIT_WORD_GAP);
+      });
+    }
+  }
+
+  test("AC-72: keeps getGridOptions and getCardSize unchanged by the warning", async ({ page }) => {
+    const read = () =>
+      page.locator("room-temperature-card").evaluate((host) => {
+        const card = host as unknown as {
+          getGridOptions: () => unknown;
+          getCardSize: () => unknown;
+        };
+        return { grid: card.getGridOptions(), size: card.getCardSize() };
+      });
+    await mount(page, { state: "21.5" });
+    const plain = await read();
+    await mount(page, { state: "21.5", warnAbove: 1 });
+    const warned = await read();
+
+    expect(warned).toEqual(plain);
+  });
+});
+
+test.describe("AC-73: transitions and reduced motion", () => {
+  async function durations(page: Page) {
+    return page.locator("room-temperature-card").evaluate((host) => {
+      // Longest duration in seconds of a computed "0.15s, 0s" style list.
+      const longest = (el: Element) =>
+        Math.max(
+          ...getComputedStyle(el)
+            .transitionDuration.split(",")
+            .map((part) => {
+              const text = part.trim();
+              return text.endsWith("ms") ? Number.parseFloat(text) / 1000 : Number.parseFloat(text);
+            }),
+        );
+      const root = host.shadowRoot;
+      return {
+        value: longest(root?.querySelector(".value") as Element),
+        card: longest(root?.querySelector("ha-card") as Element),
+      };
+    });
+  }
+
+  test("AC-73: animates the number color for more than 0 and at most 200 ms without reduced motion", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await mount(page, { warnAbove: 1 });
+
+    const d = await durations(page);
+    const property = await page
+      .locator("room-temperature-card")
+      .evaluate(
+        (host) =>
+          getComputedStyle(host.shadowRoot?.querySelector(".value") as Element).transitionProperty,
+      );
+
+    expect(property.split(",").map((p) => p.trim())).toContain("color");
+    expect(d.value).toBeGreaterThan(0);
+    expect(d.value).toBeLessThanOrEqual(0.2);
+    expect(d.card).toBeLessThanOrEqual(0.2);
+  });
+
+  test("AC-73: has no transition duration with reduced motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await mount(page, { warnAbove: 1 });
+
+    const d = await durations(page);
+
+    expect(Math.max(d.value, d.card)).toBeLessThanOrEqual(0.001);
+  });
+
+  test("AC-73: switches the number color at once with reduced motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await mount(page, {
+      state: "21.5",
+      warnAbove: 25,
+      vars: { "--error-color": "rgb(10, 120, 30)" },
+    });
+
+    const color = await page.locator("room-temperature-card").evaluate(async (host) => {
+      const card = host as unknown as {
+        hass: unknown;
+        updateComplete: Promise<unknown>;
+      };
+      const hass = card.hass as { states: Record<string, { state: string }> };
+      const entity = Object.values(hass.states)[0] as { state: string };
+      card.hass = {
+        ...hass,
+        states: { [Object.keys(hass.states)[0] as string]: { ...entity, state: "30" } },
+      };
+      await card.updateComplete;
+      const value = host.shadowRoot?.querySelector(".value") as Element;
+      return getComputedStyle(value).color;
+    });
+
+    expect(color).toBe("rgb(10, 120, 30)");
   });
 });

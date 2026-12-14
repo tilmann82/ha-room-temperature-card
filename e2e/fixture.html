@@ -9,8 +9,19 @@
        * ANNAHME: Die Werte unten sind angenommene Standardwerte des HA-Default-Themes (nur fuer
        * Tests). Sie wurden NICHT gegen eine konkrete HA-Version oder Datei geprueft. Kontrast- und
        * axe-Ergebnisse der E2E-Tests gelten nur fuer diese Annahme.
+       *
+       * --error-color (#db4437, hell und dunkel): geprueft gegen das HA-Frontend, Zweig dev,
+       * src/resources/theme/color/*.globals.ts (abgerufen 2026-12-13, Quelle und Tabelle in
+       * docs/adr/0007-ruhige-warnstufen.md, Abschnitt "Gemessene Kontrastwerte"). Im Dunkel-Theme
+       * wird die Variable nicht ueberschrieben. Die uebrigen Werte bleiben Annahmen.
+       *
+       * --secondary-text-color hell (#727272): bewusst der aeltere, hellere HA-Standard. Das aktuelle
+       * HA nutzt #5e5e5e (ADR 0007, Abschnitt "Gemessene Kontrastwerte": 6,48 : 1). Mit #727272
+       * (4,81 : 1) laeuft der Kontrasttest fuer das Warnwort gegen den schwaecheren Fall, ist also
+       * strenger. Dunkel (#9b9b9b) entspricht HA.
        */
       :root[data-theme="light"] {
+        --error-color: #db4437;
         --primary-color: #03a9f4;
         --primary-text-color: #212121;
         --secondary-text-color: #727272;
@@ -19,6 +30,7 @@
         --ha-card-border-radius: 12px;
       }
       :root[data-theme="dark"] {
+        --error-color: #db4437;
         --primary-color: #03a9f4;
         --primary-text-color: #e1e1e1;
         --secondary-text-color: #9b9b9b;

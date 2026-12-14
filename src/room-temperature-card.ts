@@ -93,7 +93,12 @@ export class RoomTemperatureCard extends LitElement {
       color: var(--secondary-text-color);
       font-size: 0.5em;
       font-weight: 400;
+    }
+    .unit {
       margin-left: 4px;
+    }
+    .word-gap {
+      font-size: 0.5em;
     }
     .unavailable {
       color: var(--secondary-text-color);
@@ -224,10 +229,13 @@ export class RoomTemperatureCard extends LitElement {
       return html`<div class="value unavailable" role="status">${INVALID_TEXT}</div>`;
     }
     const unit = view.unit ? html`<span class="unit">${view.unit}</span>` : nothing;
-    const word = view.warning
-      ? html` <span class="warning-word">${WARNING_TEXT[view.warning]}</span>`
-      : nothing;
-    return html`<div class=${view.warning ? "value warning" : "value"}>${view.value}${unit}${word}</div>`;
+    if (!view.warning) {
+      return html`<div class="value">${view.value}${unit}</div>`;
+    }
+    const word = WARNING_TEXT[view.warning];
+    return view.unit
+      ? html`<div class="value warning">${view.value}<span class="unit">${view.unit}</span><span class="word-gap"> </span><span class="warning-word">${word}</span></div>`
+      : html`<div class="value warning">${view.value}<span class="word-gap"> </span><span class="warning-word">${word}</span></div>`;
   }
 }
 

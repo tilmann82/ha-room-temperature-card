@@ -28,10 +28,23 @@ interface MountOptions {
   name?: string;
   tapAction?: { action: string };
   clip?: boolean;
+  unit?: string;
+  warnAbove?: number;
+  warnBelow?: number;
 }
 
 async function mount(page: Page, options: MountOptions = {}): Promise<void> {
-  const { width = 320, height, state = "21.5", name, tapAction, clip } = options;
+  const {
+    width = 320,
+    height,
+    state = "21.5",
+    name,
+    tapAction,
+    clip,
+    unit = "°C",
+    warnAbove,
+    warnBelow,
+  } = options;
   await page.evaluate(
     (args) => (window as unknown as { mountCard: (a: unknown) => Promise<void> }).mountCard(args),
     {
@@ -46,13 +59,15 @@ async function mount(page: Page, options: MountOptions = {}): Promise<void> {
           [ENTITY]: {
             entity_id: ENTITY,
             state,
-            attributes: { friendly_name: "Wohnzimmer", unit_of_measurement: "°C" },
+            attributes: { friendly_name: "Wohnzimmer", unit_of_measurement: unit },
           },
         },
       },
       config: {
         type: "custom:room-temperature-card",
         entity: ENTITY,
+        ...(warnAbove !== undefined ? { warn_above: warnAbove } : {}),
+        ...(warnBelow !== undefined ? { warn_below: warnBelow } : {}),
         ...(name ? { name } : {}),
         ...(tapAction ? { tap_action: tapAction } : {}),
       },
@@ -308,4 +323,116 @@ test.describe("Karten-Spec AC-38: height without assigned height", () => {
 
     expect(box?.height).toBeLessThan(120);
   });
+});
+
+// Warning state (ADR 0007, option 1): with an assigned height the card keeps that height and the
+// word wraps below the number if needed, so nothing overflows.
+interface WarningCase {
+  label: string;
+  options: MountOptions;
+}
+
+const LONG_WARNING_CASES: WarningCase[] = [
+  {
+    label: "-23,5 °C niedrig",
+    options: { state: "-23.5", unit: "°C", warnBelow: -1 },
+  },
+  {
+    label: "100,0 % hoch",
+    options: { state: "100", unit: "%", warnAbove: 50 },
+  },
+];
+
+test.describe("Karten-Spec AC-71: long warning values in the minimum size 150 x 120 px", () => {
+  for (const { label, options } of LONG_WARNING_CASES) {
+    test(`Karten-Spec AC-71: shows title, value, unit and word of "${label}" completely`, async ({
+      page,
+    }) => {
+      await mount(page, { ...options, width: 150, height: 120, clip: true });
+
+      const m = await page.locator("room-temperature-card ha-card").evaluate((card) => {
+        const parent = (
+          card.getRootNode() as ShadowRoot
+        ).host.parentElement?.getBoundingClientRect();
+        if (!parent) throw new Error("host missing");
+        const parts = [".title", ".value", ".unit", ".warning-word"].map((selector) => {
+          const el = card.querySelector(selector);
+          if (!el) throw new Error(`${selector} missing`);
+          const r = el.getBoundingClientRect();
+          return {
+            selector,
+            inside:
+              r.left >= parent.left &&
+              r.right <= parent.right &&
+              r.top >= parent.top &&
+              r.bottom <= parent.bottom,
+            visibleText: (el.textContent ?? "").trim().length > 0,
+          };
+        });
+        const value = card.querySelector(".value") as HTMLElement;
+        return {
+          parts,
+          valueOverflows: value.scrollWidth > value.clientWidth,
+          cardOverflowsX: card.scrollWidth > card.clientWidth,
+          cardOverflowsY: card.scrollHeight > card.clientHeight,
+        };
+      });
+
+      expect(m.parts.filter((p) => !p.inside || !p.visibleText)).toEqual([]);
+      expect(m.valueOverflows).toBe(false);
+      expect(m.cardOverflowsX).toBe(false);
+      expect(m.cardOverflowsY).toBe(false);
+    });
+
+    test(`Karten-Spec AC-71: keeps the title above the value for "${label}" at 150 x 120 px`, async ({
+      page,
+    }) => {
+      await mount(page, { ...options, width: 150, height: 120 });
+
+      const gap = await page.locator("room-temperature-card ha-card").evaluate((card) => {
+        const title = card.querySelector(".title")?.getBoundingClientRect();
+        const value = card.querySelector(".value")?.getBoundingClientRect();
+        if (!title || !value) throw new Error("title or value missing");
+        return value.top - title.bottom;
+      });
+
+      expect(gap).toBeGreaterThanOrEqual(0);
+    });
+  }
+});
+
+test.describe("Karten-Spec AC-72: height with a warning in a fixed height", () => {
+  for (const height of [120, 200]) {
+    for (const { label, options } of LONG_WARNING_CASES) {
+      test(`Karten-Spec AC-72: card with "${label}" is ${height} px high like without a warning`, async ({
+        page,
+      }) => {
+        await mount(page, { ...options, width: 150, height });
+        const withWarning = (await page.locator("room-temperature-card ha-card").boundingBox())
+          ?.height;
+        await mount(page, {
+          ...options,
+          warnAbove: undefined,
+          warnBelow: undefined,
+          width: 150,
+          height,
+        });
+        const without = (await page.locator("room-temperature-card ha-card").boundingBox())?.height;
+
+        expect(Math.abs((withWarning ?? 0) - height)).toBeLessThanOrEqual(1);
+        expect(Math.abs((withWarning ?? 0) - (without ?? 0))).toBeLessThanOrEqual(1);
+      });
+
+      test(`Karten-Spec AC-72: keeps "${label}" vertically centered in ${height} px (AC-34)`, async ({
+        page,
+      }) => {
+        await mount(page, { ...options, width: 150, height });
+
+        const m = await measure(page);
+
+        expect(Math.abs(m.gapTop - m.gapBottom)).toBeLessThanOrEqual(4);
+        expect(m.gapTop).toBeGreaterThanOrEqual(0);
+      });
+    }
+  }
 });

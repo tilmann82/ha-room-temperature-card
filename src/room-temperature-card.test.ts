@@ -1290,7 +1290,11 @@ describe("room-temperature-card quiet warning levels (v1.2.0, display)", () => {
   it("AC-59: places the word directly after the unit inside .value", async () => {
     const card = await mountCard(humidity("72"), { warn_above: 60 });
 
-    expect(card.shadowRoot?.querySelector(".unit")?.nextElementSibling).toBe(word(card));
+    // AC-72 / ADR 0007 (word gap): the word still directly follows the unit, only the
+    // dedicated .word-gap element sits in between and carries the visual spacing.
+    const unitSibling = card.shadowRoot?.querySelector(".unit")?.nextElementSibling;
+    expect(unitSibling?.classList.contains("word-gap")).toBe(true);
+    expect(unitSibling?.nextElementSibling).toBe(word(card));
     expect(word(card)?.parentElement).toBe(value(card));
   });
 
@@ -1426,6 +1430,67 @@ describe("room-temperature-card quiet warning levels (v1.2.0, display)", () => {
 
   it("AC-69: styles the warning word with the secondary text color", async () => {
     expect(cssText()).toMatch(/\.warning-word[^}]*color:\s*var\(--secondary-text-color\)/);
+  });
+
+  const gap = (card: RoomTemperatureCard) => card.shadowRoot?.querySelector(".word-gap") ?? null;
+
+  it("AC-72: renders a word-gap with exactly one space in the warning state", async () => {
+    const card = await mountCard(humidity("72"), { warn_above: 60 });
+
+    expect(gap(card)?.textContent).toBe(" ");
+  });
+
+  it("AC-72: places the word-gap directly after the unit and directly before the word", async () => {
+    const card = await mountCard(humidity("72"), { warn_above: 60 });
+
+    expect(card.shadowRoot?.querySelector(".unit")?.nextElementSibling).toBe(gap(card));
+    expect(gap(card)?.nextElementSibling).toBe(word(card));
+    expect(gap(card)?.parentElement).toBe(value(card));
+  });
+
+  it("AC-72: places the word-gap after the number when there is no unit", async () => {
+    const card = await mountCard(
+      makeHass({
+        state: "72",
+        attributes: { friendly_name: "Wohnzimmer", device_class: "humidity" },
+      }),
+      { warn_above: 60 },
+    );
+
+    expect(card.shadowRoot?.querySelector(".unit")).toBeNull();
+    expect(gap(card)?.previousSibling?.textContent).toMatch(/72,0$/);
+    expect(gap(card)?.nextElementSibling).toBe(word(card));
+  });
+
+  it("AC-72: keeps the value text readable as number, unit and word with single spaces", async () => {
+    const card = await mountCard(humidity("72"), { warn_above: 60 });
+
+    // Number and unit are separated by margin only (AC-54), so the gap is optional there;
+    // the word is separated by exactly one space (the .word-gap).
+    expect(text(card, ".value")).toMatch(/^72,0% hoch$/);
+  });
+
+  it("AC-72: renders no word-gap without a warning", async () => {
+    const card = await mountCard(humidity("50"), { warn_above: 60 });
+
+    expect(gap(card)).toBeNull();
+  });
+
+  it("AC-72: sizes the word-gap like the unit with 0.5em", async () => {
+    expect(cssText()).toMatch(/\.word-gap\s*\{[^}]*font-size:\s*0?\.5em/);
+  });
+
+  it("AC-72: gives the warning word no margin-left of its own", async () => {
+    const rules = [...cssText().matchAll(/([^{}]+)\{([^}]*)\}/g)];
+    const wordRules = rules.flatMap(([, selector, body]) => {
+      if (selector === undefined || body === undefined) {
+        throw new Error("CSS rule match is missing its selector or body group");
+      }
+      return selector.split(",").some((s) => s.trim() === ".warning-word") ? [body] : [];
+    });
+
+    expect(wordRules.length).toBeGreaterThan(0);
+    for (const body of wordRules) expect(body).not.toMatch(/margin-left/);
   });
 
   it("AC-73: transitions the value color in 150ms", async () => {
