@@ -807,25 +807,36 @@ test.describe("AC-72: height with a warning in automatic height (masonry)", () =
     });
   }
 
-  // v1.2.0 increment 4: the space before the word is rendered at unit size (0.5em), so the
-  // unit-to-word distance is about 2.7-4.2 px (was 9.4-12.3 px). Widths 200 / 290 / 600 px give
-  // value font sizes of 28 / ~34.6 / 44 px (clamp(1.75rem, 12cqi, 2.75rem)).
-  const MAX_UNIT_WORD_GAP = 6;
+  // v1.2.0 increment 4: the space before the word is rendered at unit size, so the gap scales
+  // with the font and its space width. The limit is therefore relative to the computed unit
+  // font size, not absolute px. Measured: macOS (system-ui) 2.7-4.2 px; CI (DejaVu, wider space)
+  // 6.78 px at 22 px unit size = about 0.31 em. The old state (space at value size plus 4 px
+  // margin-left) was about 0.8 em (9.4-12.3 px on macOS, about 18 px on DejaVu at 600 px).
+  // 0.5 em separates both states on both fonts. Widths 200 / 290 / 600 px give value font sizes
+  // of 28 / ~34.6 / 44 px (clamp(1.75rem, 12cqi, 2.75rem)).
+  const MAX_UNIT_WORD_GAP_EM = 0.5;
   for (const width of [200, 290, 600]) {
     for (const { label, options } of LONG_WARNING_CASES) {
-      test(`AC-72: keeps the gap between unit and word "${label}" at most ${MAX_UNIT_WORD_GAP} px at ${width} px`, async ({
+      test(`AC-72: keeps the gap between unit and word "${label}" at most ${MAX_UNIT_WORD_GAP_EM} em of the unit size at ${width} px`, async ({
         page,
       }) => {
         await mount(page, { ...options, width });
 
-        const gap = await page.locator("room-temperature-card").evaluate((host) => {
-          const unit = host.shadowRoot?.querySelector(".unit")?.getBoundingClientRect();
-          const word = host.shadowRoot?.querySelector(".warning-word")?.getBoundingClientRect();
-          return unit && word ? word.left - unit.right : Number.NaN;
-        });
+        const { gap, unitFontSize } = await page
+          .locator("room-temperature-card")
+          .evaluate((host) => {
+            const unit = host.shadowRoot?.querySelector<HTMLElement>(".unit");
+            const word = host.shadowRoot?.querySelector(".warning-word");
+            if (!unit || !word) return { gap: Number.NaN, unitFontSize: Number.NaN };
+            return {
+              gap: word.getBoundingClientRect().left - unit.getBoundingClientRect().right,
+              unitFontSize: Number.parseFloat(getComputedStyle(unit).fontSize),
+            };
+          });
 
+        expect(unitFontSize).toBeGreaterThan(0);
         expect(gap).toBeGreaterThanOrEqual(0);
-        expect(gap).toBeLessThanOrEqual(MAX_UNIT_WORD_GAP);
+        expect(gap).toBeLessThanOrEqual(MAX_UNIT_WORD_GAP_EM * unitFontSize);
       });
     }
   }
